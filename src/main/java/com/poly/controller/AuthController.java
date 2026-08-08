@@ -121,6 +121,116 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Không tìm thấy người dùng."));
     }
 
+    @Data
+    public static class ResetPasswordRequest {
+        private String identifier; // username or email
+        private String oldPassword; // optional old password
+        private String newPassword;
+    }
+
+    @PostMapping("/forgot-password/reset")
+    public ResponseEntity<?> resetForgotPassword(@RequestBody ResetPasswordRequest request) {
+        if (request.getIdentifier() == null || request.getIdentifier().trim().isEmpty() ||
+            request.getNewPassword() == null || request.getNewPassword().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng nhập Tên đăng nhập/Email và Mật khẩu mới."));
+        }
+
+        String input = request.getIdentifier().trim();
+        Optional<User> userOpt = userRepository.findByUsername(input);
+        if (userOpt.isEmpty()) {
+            userOpt = userRepository.findByEmail(input);
+        }
+
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Không tìm thấy tài khoản tương ứng trong hệ thống."));
+        }
+
+        User user = userOpt.get();
+
+        // If old password is specified, verify it
+        if (request.getOldPassword() != null && !request.getOldPassword().trim().isEmpty()) {
+            if (!PasswordUtils.check(request.getOldPassword().trim(), user.getPassword())) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu cũ không chính xác."));
+            }
+        }
+
+        // Update password
+        user.setPassword(PasswordUtils.hash(request.getNewPassword().trim()));
+        userRepository.save(user);
+
+        return ResponseEntity.ok(Map.of("message", "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bây giờ."));
+    }
+
+    @Data
+    public static class GoogleLoginRequest {
+        private String email;
+        private String name;
+        private String googleId;
+        private String picture;
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<?> loginWithGoogle(@RequestBody GoogleLoginRequest request, HttpSession session) {
+        try {
+            if (request.getEmail() == null || request.getEmail().trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Email từ tài khoản Google không hợp lệ."));
+            }
+
+            String email = request.getEmail().trim().toLowerCase();
+            Optional<User> userOpt = userRepository.findByEmail(email);
+            User user;
+
+            if (userOpt.isPresent()) {
+                user = userOpt.get();
+                if ("INACTIVE".equals(user.getStatus())) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(Map.of("message", "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ."));
+                }
+            } else {
+                // Auto-register new customer account for Google user
+                user = new User();
+                String rawUsername = email.contains("@") ? email.substring(0, email.indexOf("@")) : email;
+                // Sanitize username (alphanumeric and underscores, max 40 chars)
+                String baseUsername = rawUsername.replaceAll("[^a-zA-Z0-9_]", "");
+                if (baseUsername.isEmpty()) {
+                    baseUsername = "user" + (new java.util.Random().nextInt(89999) + 10000);
+                }
+                if (baseUsername.length() > 35) {
+                    baseUsername = baseUsername.substring(0, 35);
+                }
+
+                String username = baseUsername;
+                int suffix = 1;
+                while (userRepository.findByUsername(username).isPresent()) {
+                    username = baseUsername + suffix++;
+                }
+
+                user.setUsername(username);
+                user.setEmail(email);
+                String fullName = request.getName();
+                if (fullName == null || fullName.trim().isEmpty()) {
+                    fullName = baseUsername;
+                }
+                if (fullName.length() > 95) {
+                    fullName = fullName.substring(0, 95);
+                }
+                user.setFullName(fullName);
+                user.setPassword(PasswordUtils.hash("GOOGLE_OAUTH_" + java.util.UUID.randomUUID().toString()));
+                user.setRole("CUSTOMER");
+                user.setStatus("ACTIVE");
+
+                user = userRepository.save(user);
+            }
+
+            session.setAttribute("currentUser", user);
+            return ResponseEntity.ok(user);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Lỗi xử lý đăng nhập Google: " + (e.getMessage() != null ? e.getMessage() : "Hệ thống bận")));
+        }
+    }
+
     @PutMapping("/change-password")
     public ResponseEntity<?> changePassword(@RequestBody PasswordChangeRequest request, HttpSession session) {
         User currentUser = (User) session.getAttribute("currentUser");

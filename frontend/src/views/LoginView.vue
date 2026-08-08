@@ -4,6 +4,11 @@
       <h2>Đăng nhập tài khoản</h2>
       <p class="subtitle">Chào mừng bạn quay lại với Trendify</p>
 
+      <!-- Success / Info Message -->
+      <div v-if="successMessage" class="alert alert-success">
+        {{ successMessage }}
+      </div>
+
       <!-- Error banner -->
       <div v-if="authStore.error" class="alert alert-error">
         {{ authStore.error }}
@@ -23,7 +28,10 @@
         </div>
 
         <div class="form-group">
-          <label for="password">Mật khẩu</label>
+          <div class="label-row">
+            <label for="password">Mật khẩu</label>
+            <a href="#" @click.prevent="openForgotModal" class="forgot-link">Quên mật khẩu?</a>
+          </div>
           <input 
             type="password" 
             id="password" 
@@ -37,10 +45,78 @@
         <button type="submit" class="btn btn-primary login-btn" :disabled="authStore.loading">
           {{ authStore.loading ? 'Đang xử lý...' : 'Đăng Nhập' }}
         </button>
+
+        <div class="divider">
+          <span>hoặc</span>
+        </div>
+
+        <!-- Google Identity Services Official Button Container -->
+        <div id="googleBtnContainer" class="google-btn-wrapper"></div>
       </form>
 
       <div class="form-footer">
         <p>Bạn chưa có tài khoản? <router-link to="/register">Đăng ký ngay</router-link></p>
+      </div>
+    </div>
+
+    <!-- Modal Đổi / Quên Mật Khẩu -->
+    <div v-if="showForgotModal" class="modal-overlay" @click.self="closeForgotModal">
+      <div class="modal-card card">
+        <div class="modal-header">
+          <h3>Đặt lại mật khẩu</h3>
+          <button class="close-btn" @click="closeForgotModal">&times;</button>
+        </div>
+
+        <!-- Alert trong Modal -->
+        <div v-if="forgotError" class="alert alert-error">
+          {{ forgotError }}
+        </div>
+        <div v-if="forgotSuccess" class="alert alert-success">
+          {{ forgotSuccess }}
+        </div>
+
+        <form @submit.prevent="handleResetPassword">
+          <p class="modal-desc">Nhập thông tin tài khoản và mật khẩu mới để đặt lại.</p>
+          
+          <div class="form-group">
+            <label>Tên đăng nhập hoặc Email</label>
+            <input 
+              type="text" 
+              v-model="forgotIdentifier" 
+              required 
+              placeholder="Nhập email hoặc tên đăng nhập..."
+              class="form-control"
+            >
+          </div>
+
+          <div class="form-group">
+            <label>Mật khẩu cũ (Không bắt buộc)</label>
+            <input 
+              type="password" 
+              v-model="forgotOldPassword" 
+              placeholder="Nhập mật khẩu cũ nếu có..."
+              class="form-control"
+            >
+          </div>
+
+          <div class="form-group">
+            <label>Mật khẩu mới</label>
+            <input 
+              type="password" 
+              v-model="forgotNewPassword" 
+              required 
+              placeholder="Nhập mật khẩu mới..."
+              class="form-control"
+            >
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" @click="closeForgotModal">Hủy</button>
+            <button type="submit" class="btn btn-primary" :disabled="forgotLoading">
+              {{ forgotLoading ? 'Đang xử lý...' : 'Xác nhận đặt lại mật khẩu' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -51,6 +127,7 @@ import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useCartStore } from '../stores/cart';
+import axios from 'axios';
 
 export default {
   name: 'LoginView',
@@ -62,6 +139,148 @@ export default {
 
     const username = ref('');
     const password = ref('');
+    const successMessage = ref('');
+
+    // Modal state
+    const showForgotModal = ref(false);
+    const forgotIdentifier = ref('');
+    const forgotOldPassword = ref('');
+    const forgotNewPassword = ref('');
+    const forgotLoading = ref(false);
+    const forgotError = ref('');
+    const forgotSuccess = ref('');
+
+    const openForgotModal = () => {
+      showForgotModal.value = true;
+      forgotIdentifier.value = username.value || '';
+      forgotOldPassword.value = '';
+      forgotNewPassword.value = '';
+      forgotError.value = '';
+      forgotSuccess.value = '';
+    };
+
+    const closeForgotModal = () => {
+      showForgotModal.value = false;
+    };
+
+    const parseJwt = (token) => {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+        return JSON.parse(jsonPayload);
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const handleGoogleCallback = async (response) => {
+      if (response && response.credential) {
+        const payload = parseJwt(response.credential);
+        if (payload && payload.email) {
+          try {
+            const user = await authStore.loginWithGoogle({
+              email: payload.email,
+              name: payload.name || payload.given_name || payload.email.split('@')[0],
+              googleId: payload.sub,
+              picture: payload.picture
+            });
+
+            await cartStore.mergeCartOnLogin();
+
+            const redirectPath = route.query.redirect;
+            if (redirectPath) {
+              router.push(redirectPath);
+            } else {
+              if (user.role === 'ADMIN' || user.role === 'EMPLOYEE') {
+                router.push('/admin');
+              } else {
+                router.push('/');
+              }
+            }
+          } catch (err) {
+            console.error('Google Auth Failed:', err);
+            authStore.error = err.response?.data?.message || err.message || 'Đăng nhập bằng Google thất bại.';
+          }
+        }
+      }
+    };
+
+    const handleGoogleLoginFallback = async () => {
+      try {
+        let email = prompt('Nhập Email Google của bạn (Ví dụ: user@gmail.com):');
+        if (!email || !email.trim()) return;
+        email = email.trim();
+        const name = email.split('@')[0];
+
+        const user = await authStore.loginWithGoogle({
+          email: email,
+          name: name,
+          googleId: 'GOOGLE_' + Date.now()
+        });
+
+        await cartStore.mergeCartOnLogin();
+
+        const redirectPath = route.query.redirect;
+        if (redirectPath) {
+          router.push(redirectPath);
+        } else {
+          if (user.role === 'ADMIN' || user.role === 'EMPLOYEE') {
+            router.push('/admin');
+          } else {
+            router.push('/');
+          }
+        }
+      } catch (err) {
+        // Handled by store
+      }
+    };
+
+    const initGoogleIdentityServices = () => {
+      if (window.google && window.google.accounts) {
+        try {
+          window.google.accounts.id.initialize({
+            client_id: "1015384596618-skcldocksf813176h5ol3gpg9t40udav.apps.googleusercontent.com",
+            callback: handleGoogleCallback
+          });
+
+          const btnContainer = document.getElementById("googleBtnContainer");
+          if (btnContainer) {
+            window.google.accounts.id.renderButton(
+              btnContainer,
+              { theme: "outline", size: "large", width: "100%", text: "signin_with" }
+            );
+          }
+        } catch (err) {
+          console.warn('Google Identity initialization skipped:', err);
+        }
+      }
+    };
+
+    const handleResetPassword = async () => {
+      forgotLoading.value = true;
+      forgotError.value = '';
+      forgotSuccess.value = '';
+
+      try {
+        const res = await axios.post('/api/auth/forgot-password/reset', {
+          identifier: forgotIdentifier.value,
+          oldPassword: forgotOldPassword.value,
+          newPassword: forgotNewPassword.value
+        });
+        
+        successMessage.value = res.data.message || 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập.';
+        username.value = forgotIdentifier.value;
+        password.value = '';
+        closeForgotModal();
+      } catch (err) {
+        forgotError.value = err.response?.data?.message || 'Có lỗi xảy ra khi đặt lại mật khẩu.';
+      } finally {
+        forgotLoading.value = false;
+      }
+    };
 
     const submitLogin = async () => {
       try {
@@ -76,7 +295,6 @@ export default {
           router.push(redirectPath);
         } else {
           if (user.role === 'ADMIN' || user.role === 'EMPLOYEE') {
-            // If employee, router handles redirection to products page
             router.push('/admin');
           } else {
             router.push('/');
@@ -89,13 +307,28 @@ export default {
 
     onMounted(() => {
       authStore.clearMessages();
+      // Try init Google GIS after script loaded
+      setTimeout(initGoogleIdentityServices, 500);
     });
 
     return {
       authStore,
       username,
       password,
-      submitLogin
+      successMessage,
+      submitLogin,
+      handleGoogleLoginFallback,
+      // Forgot password modal
+      showForgotModal,
+      forgotIdentifier,
+      forgotOldPassword,
+      forgotNewPassword,
+      forgotLoading,
+      forgotError,
+      forgotSuccess,
+      openForgotModal,
+      closeForgotModal,
+      handleResetPassword
     };
   }
 };
@@ -127,10 +360,77 @@ export default {
   margin-bottom: 30px;
 }
 
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.forgot-link {
+  font-size: 13px;
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
 .login-btn {
   width: 100%;
   margin-top: 15px;
   padding: 14px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 20px 0;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.divider span {
+  padding: 0 12px;
+  color: #777;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.google-btn-wrapper {
+  margin-bottom: 12px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.btn-google {
+  width: 100%;
+  padding: 12px;
+  background-color: #ffffff;
+  color: #333333;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+.btn-google:hover {
+  background-color: #f8f9fa;
+  box-shadow: 0 1px 3px rgba(60,64,67,0.3);
 }
 
 .form-footer {
@@ -142,5 +442,80 @@ export default {
 .form-footer a {
   color: var(--primary);
   font-weight: 700;
+}
+
+/* Modal Styling */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-card {
+  max-width: 440px;
+  width: 100%;
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.modal-header h3 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--gray);
+}
+
+.modal-desc {
+  font-size: 14px;
+  color: #555;
+  margin-bottom: 16px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.alert-success {
+  background-color: #d4edda;
+  color: #155724;
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.alert-error {
+  background-color: #f8d7da;
+  color: #721c24;
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
 }
 </style>

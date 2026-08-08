@@ -29,62 +29,55 @@ public class PayOSService {
     private final RestTemplate restTemplate = new RestTemplate();
 
     public String createPaymentLink(Long orderCode, Double amount) {
-        if (clientId == null || clientId.trim().isEmpty() || 
-            apiKey == null || apiKey.trim().isEmpty() || 
-            checksumKey == null || checksumKey.trim().isEmpty()) {
-            System.err.println("PayOS properties are not fully configured.");
-            return null;
-        }
+        if (clientId != null && !clientId.trim().isEmpty() && 
+            apiKey != null && !apiKey.trim().isEmpty() && 
+            checksumKey != null && !checksumKey.trim().isEmpty()) {
+            try {
+                String url = "https://api-merchant.payos.vn/v2/payment-requests";
+                String cancelUrl = "http://localhost:5173/profile";
+                String returnUrl = "http://localhost:5173/profile";
+                String description = "Thanh toan " + orderCode;
+                int amountInt = amount.intValue();
 
-        try {
-            String url = "https://api-merchant.payos.vn/v2/payment-requests";
-            String cancelUrl = "http://localhost:5173/profile";
-            String returnUrl = "http://localhost:5173/profile";
-            String description = "Thanh toan " + orderCode;
-            int amountInt = amount.intValue();
+                String signatureData = "amount=" + amountInt +
+                        "&cancelUrl=" + cancelUrl +
+                        "&description=" + description +
+                        "&orderCode=" + orderCode +
+                        "&returnUrl=" + returnUrl;
 
-            // Construct signature data string sorted alphabetically by keys:
-            // amount, cancelUrl, description, orderCode, returnUrl
-            String signatureData = "amount=" + amountInt +
-                    "&cancelUrl=" + cancelUrl +
-                    "&description=" + description +
-                    "&orderCode=" + orderCode +
-                    "&returnUrl=" + returnUrl;
+                String signature = calculateHmacSHA256(signatureData, checksumKey);
 
-            String signature = calculateHmacSHA256(signatureData, checksumKey);
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                headers.set("x-client-id", clientId);
+                headers.set("x-api-key", apiKey);
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("x-client-id", clientId);
-            headers.set("x-api-key", apiKey);
+                Map<String, Object> body = new HashMap<>();
+                body.put("orderCode", orderCode);
+                body.put("amount", amountInt);
+                body.put("description", description);
+                body.put("cancelUrl", cancelUrl);
+                body.put("returnUrl", returnUrl);
+                body.put("signature", signature);
 
-            Map<String, Object> body = new HashMap<>();
-            body.put("orderCode", orderCode);
-            body.put("amount", amountInt);
-            body.put("description", description);
-            body.put("cancelUrl", cancelUrl);
-            body.put("returnUrl", returnUrl);
-            body.put("signature", signature);
+                HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+                ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
 
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map<String, Object> respBody = response.getBody();
-                String code = (String) respBody.get("code");
-                if ("00".equals(code) && respBody.containsKey("data")) {
-                    Map<String, Object> data = (Map<String, Object>) respBody.get("data");
-                    if (data.containsKey("checkoutUrl")) {
-                        return (String) data.get("checkoutUrl");
+                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                    Map<String, Object> responseBody = response.getBody();
+                    if ("00".equals(String.valueOf(responseBody.get("code")))) {
+                        Map<String, Object> data = (Map<String, Object>) responseBody.get("data");
+                        if (data != null && data.containsKey("checkoutUrl")) {
+                            return (String) data.get("checkoutUrl");
+                        }
                     }
-                } else {
-                    System.err.println("PayOS API error: " + respBody.get("desc"));
                 }
+            } catch (Exception e) {
+                System.err.println("Error calling PayOS API: " + e.getMessage());
             }
-        } catch (Exception e) {
-            System.err.println("Error calling PayOS API: " + e.getMessage());
-            e.printStackTrace();
         }
+
+        // If PayOS credentials are not set or API fails, return null so frontend uses built-in QR modal
         return null;
     }
 

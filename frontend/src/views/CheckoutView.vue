@@ -77,8 +77,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
                   </span>
                   <div>
-                    <strong>Chuyển khoản ngân hàng (VietQR)</strong>
-                    <p>Quét mã QR bằng ứng dụng ngân hàng để thanh toán tự động.</p>
+                    <strong>Thanh toán cổng PayOS / Chuyển khoản QR</strong>
+                    <p>Thanh toán tự động qua Cổng PayOS hoặc Quét mã VietQR Ngân hàng.</p>
                   </div>
                 </label>
               </div>
@@ -138,27 +138,32 @@
       </div>
     </div>
 
-    <!-- Modal QR Thanh toán Chuyển khoản VietQR -->
+    <!-- Modal QR Thanh toán Chuyển khoản PayOS / VietQR -->
     <div v-if="showPaymentModal" class="modal-overlay">
       <div class="modal-content card qr-payment-modal">
         <div class="modal-header">
-          <h2>Thanh toán chuyển khoản VietQR</h2>
+          <h2>Thanh toán Cổng PayOS / VietQR</h2>
           <button @click="closePaymentModal" class="close-modal">&times;</button>
         </div>
         <div class="qr-body text-center" v-if="currentOrder">
-          <div class="apipay-button-wrapper" v-if="currentOrder.payUrl">
-            <a :href="currentOrder.payUrl" target="_blank" class="btn btn-primary apipay-btn">
-              Đi đến cổng thanh toán PayOS
+          
+          <!-- PayOS Official Button -->
+          <div class="payos-banner-card" v-if="currentOrder.payUrl">
+            <p class="payos-title">Cổng thanh toán tự động PayOS</p>
+            <a :href="currentOrder.payUrl" target="_blank" class="btn btn-primary payos-pay-btn">
+              💳 Thanh toán ngay qua Cổng PayOS
             </a>
-            <p class="apipay-hint">Hoặc quét nhanh bằng VietQR trực tiếp tại đây:</p>
+            <p class="payos-subtext">Bấm nút trên để chuyển sang cổng PayOS hoặc quét mã QR dưới đây:</p>
           </div>
-          <p class="qr-instruction-title" v-else>Mở ứng dụng ngân hàng quét mã QR để thanh toán tự động</p>
+
+          <p class="qr-instruction-title" v-else>Mở ứng dụng ngân hàng quét mã QR để thanh toán tự động PayOS / VietQR</p>
           
           <div class="qr-code-wrapper">
-            <img :src="vietQrUrl" alt="Mã QR thanh toán VietQR">
+            <img :src="vietQrUrl" alt="Mã QR thanh toán PayOS VietQR">
           </div>
 
           <div class="qr-details">
+            <p><span>Cổng thanh toán:</span> <strong>PayOS / VietQR Tự động</strong></p>
             <p><span>Chủ tài khoản:</span> <strong>TRENDIFY STORE</strong></p>
             <p><span>Số tài khoản:</span> <strong>0987654321</strong></p>
             <p><span>Ngân hàng:</span> <strong>MB Bank (Ngân hàng Quân đội)</strong></p>
@@ -168,12 +173,13 @@
 
           <div class="polling-status">
             <span class="pulse-indicator"></span>
-            <span>Hệ thống đang tự động kiểm tra giao dịch chuyển tiền...</span>
+            <span>Hệ thống PayOS đang tự động kiểm tra giao dịch chuyển tiền...</span>
           </div>
 
-          <div class="simulation-actions">
+          <!-- Nút Giả Lập: Chỉ ADMIN hoặc Nhân viên mới nhìn thấy và thao tác được -->
+          <div class="simulation-actions" v-if="authStore.isAdmin">
             <button type="button" @click="triggerSimulatePayment" class="btn btn-outline btn-sm sim-btn" :disabled="simulating">
-              {{ simulating ? 'Đang gửi thông tin...' : 'Giả lập chuyển khoản thành công (Simulate Webhook)' }}
+              {{ simulating ? 'Đang gửi thông tin...' : '⚡ Giả lập chuyển khoản thành công (Admin Only)' }}
             </button>
           </div>
         </div>
@@ -256,7 +262,14 @@ export default {
 
         if (payload.paymentMethod === 'BANK_TRANSFER') {
           currentOrder.value = orderData;
-          // Generate free VietQR URL dynamically
+
+          // Nếu có link thanh toán PayOS tự động -> Tự động chuyển hướng ngay sang trang PayOS
+          if (orderData.payUrl) {
+            window.location.href = orderData.payUrl;
+            return;
+          }
+
+          // Generate free VietQR URL dynamically (fallback nếu chưa cấu hình PayOS Key)
           vietQrUrl.value = `https://img.vietqr.io/image/MB-0987654321-print.png?amount=${orderData.totalAmount}&addInfo=${orderData.orderCode}&accountName=TRENDIFY%20STORE`;
           showPaymentModal.value = true;
 
@@ -324,6 +337,7 @@ export default {
     });
 
     return {
+      authStore,
       cartStore,
       loading,
       submitting,
@@ -538,6 +552,46 @@ export default {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.payos-banner-card {
+  background: linear-gradient(135deg, #f0f7ff 0%, #e6f0fa 100%);
+  border: 1px solid #b3d7ff;
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.payos-title {
+  font-weight: 700;
+  color: #0056b3;
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.payos-pay-btn {
+  display: inline-block;
+  width: 100%;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  background: #0066cc;
+  color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 102, 204, 0.25);
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.payos-pay-btn:hover {
+  background: #0052a3;
+  transform: translateY(-1px);
+}
+
+.payos-subtext {
+  font-size: 12px;
+  color: #555;
+  margin-top: 10px;
 }
 
 .qr-details {

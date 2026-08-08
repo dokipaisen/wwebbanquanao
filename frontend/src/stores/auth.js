@@ -52,6 +52,23 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    async loginWithGoogle(googleData) {
+      this.loading = true;
+      this.error = null;
+      try {
+        const response = await axios.post('/api/auth/google', googleData);
+        this.user = response.data;
+        localStorage.setItem('currentUser', JSON.stringify(this.user));
+        this.success = 'Đăng nhập bằng Google thành công!';
+        return this.user;
+      } catch (err) {
+        this.error = err.response?.data?.message || 'Đăng nhập bằng Google thất bại.';
+        throw err;
+      } finally {
+        this.loading = false;
+      }
+    },
+
     async register(userData) {
       this.loading = true;
       this.error = null;

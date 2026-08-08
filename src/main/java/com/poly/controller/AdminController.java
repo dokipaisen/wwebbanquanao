@@ -20,6 +20,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -98,10 +100,10 @@ public class AdminController {
     // --- Statistics API (Only ADMIN) ---
     @GetMapping("/statistics")
     public ResponseEntity<?> getStatistics(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(required = false) Integer month,
-            @RequestParam(required = false) Integer year,
+            @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(name = "month", required = false) Integer month,
+            @RequestParam(name = "year", required = false) Integer year,
             HttpSession session
     ) {
         if (!checkRole(session, List.of("ADMIN"))) {
@@ -164,11 +166,11 @@ public class AdminController {
     // --- Order Management API (ADMIN & EMPLOYEE) ---
     @GetMapping("/orders")
     public ResponseEntity<?> getFilteredOrders(
-            @RequestParam(required = false) Integer employeeId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(required = false) Integer month,
-            @RequestParam(required = false) Integer year,
+            @RequestParam(name = "employeeId", required = false) Integer employeeId,
+            @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(name = "month", required = false) Integer month,
+            @RequestParam(name = "year", required = false) Integer year,
             HttpSession session
     ) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
@@ -200,9 +202,9 @@ public class AdminController {
 
     @PutMapping("/orders/{id}/status")
     public ResponseEntity<?> updateOrderStatus(
-            @PathVariable Integer id,
-            @RequestParam String status,
-            @RequestParam String paymentStatus,
+            @PathVariable(name = "id") Integer id,
+            @RequestParam(name = "status") String status,
+            @RequestParam(name = "paymentStatus") String paymentStatus,
             HttpSession session
     ) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
@@ -238,7 +240,7 @@ public class AdminController {
 
     @PutMapping("/products/{id}")
     @Transactional
-    public ResponseEntity<?> updateProduct(@PathVariable Integer id, @RequestBody Product productUpdates, HttpSession session) {
+    public ResponseEntity<?> updateProduct(@PathVariable(name = "id") Integer id, @RequestBody Product productUpdates, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -263,7 +265,7 @@ public class AdminController {
 
     @DeleteMapping("/products/{id}")
     @Transactional
-    public ResponseEntity<?> deleteProduct(@PathVariable Integer id, HttpSession session) {
+    public ResponseEntity<?> deleteProduct(@PathVariable(name = "id") Integer id, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -277,7 +279,7 @@ public class AdminController {
 
     // --- Product Image Management ---
     @PostMapping("/products/{id}/images")
-    public ResponseEntity<?> addProductImage(@PathVariable Integer id, @RequestParam String imageUrl, HttpSession session) {
+    public ResponseEntity<?> addProductImage(@PathVariable(name = "id") Integer id, @RequestParam(name = "imageUrl") String imageUrl, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -291,7 +293,7 @@ public class AdminController {
 
     @DeleteMapping("/products/{id}/images")
     @Transactional
-    public ResponseEntity<?> clearProductImages(@PathVariable Integer id, HttpSession session) {
+    public ResponseEntity<?> clearProductImages(@PathVariable(name = "id") Integer id, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -302,7 +304,7 @@ public class AdminController {
     // --- Product Variant Management ---
     @PostMapping("/products/{id}/variants")
     @Transactional
-    public ResponseEntity<?> saveProductVariants(@PathVariable Integer id, @RequestBody List<ProductVariant> variants, HttpSession session) {
+    public ResponseEntity<?> saveProductVariants(@PathVariable(name = "id") Integer id, @RequestBody List<ProductVariant> variants, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -332,7 +334,7 @@ public class AdminController {
     }
 
     @PutMapping("/categories/{id}")
-    public ResponseEntity<?> updateCategory(@PathVariable Integer id, @RequestBody Category categoryUpdates, HttpSession session) {
+    public ResponseEntity<?> updateCategory(@PathVariable(name = "id") Integer id, @RequestBody Category categoryUpdates, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -350,7 +352,7 @@ public class AdminController {
     }
 
     @DeleteMapping("/categories/{id}")
-    public ResponseEntity<?> deleteCategory(@PathVariable Integer id, HttpSession session) {
+    public ResponseEntity<?> deleteCategory(@PathVariable(name = "id") Integer id, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -396,7 +398,7 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}")
-    public ResponseEntity<?> updateUser(@PathVariable Integer id, @RequestBody User updates, HttpSession session) {
+    public ResponseEntity<?> updateUser(@PathVariable(name = "id") Integer id, @RequestBody User updates, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -451,7 +453,7 @@ public class AdminController {
     }
 
     @PutMapping("/promotions/{id}")
-    public ResponseEntity<?> updatePromotion(@PathVariable Integer id, @RequestBody Promotion promoUpdates, HttpSession session) {
+    public ResponseEntity<?> updatePromotion(@PathVariable(name = "id") Integer id, @RequestBody Promotion promoUpdates, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
@@ -475,7 +477,7 @@ public class AdminController {
     }
 
     @DeleteMapping("/promotions/{id}")
-    public ResponseEntity<?> deletePromotion(@PathVariable Integer id, HttpSession session) {
+    public ResponseEntity<?> deletePromotion(@PathVariable(name = "id") Integer id, HttpSession session) {
         if (!checkRole(session, List.of("ADMIN"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
