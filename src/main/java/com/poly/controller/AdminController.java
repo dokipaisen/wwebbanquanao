@@ -357,11 +357,19 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
-        if (categoryRepository.existsById(id)) {
-            categoryRepository.deleteById(id);
-            return ResponseEntity.ok(Map.of("message", "Xóa danh mục thành công."));
+        if (!categoryRepository.existsById(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Không tìm thấy danh mục."));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Không tìm thấy danh mục."));
+
+        long productCount = productRepository.countByCategoryId(id);
+        if (productCount > 0) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "message", "Không thể xóa danh mục này vì vẫn đang chứa " + productCount + " sản phẩm. Vui lòng di chuyển hoặc xóa các sản phẩm thuộc danh mục này trước!"
+            ));
+        }
+
+        categoryRepository.deleteById(id);
+        return ResponseEntity.ok(Map.of("message", "Xóa danh mục thành công."));
     }
 
     // --- User Management CRUD API (Only ADMIN) ---

@@ -18,12 +18,13 @@
               <th>Hình ảnh</th>
               <th>Tên Danh mục</th>
               <th>Mô tả</th>
+              <th>Số sản phẩm</th>
               <th>Hành động</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="categories.length === 0">
-              <td colspan="4" class="text-center text-gray">Chưa có danh mục nào được tạo.</td>
+              <td colspan="5" class="text-center text-gray">Chưa có danh mục nào được tạo.</td>
             </tr>
             <tr v-else v-for="cat in categories" :key="cat.id">
               <td>
@@ -34,12 +35,17 @@
               <td><strong>{{ cat.name }}</strong></td>
               <td>{{ cat.description || 'Chưa có mô tả' }}</td>
               <td>
+                <span class="badge-count" :class="cat.productCount > 0 ? 'has-products' : 'no-products'">
+                  📦 {{ cat.productCount || 0 }} sản phẩm
+                </span>
+              </td>
+              <td>
                 <div class="actions-group">
                   <button @click="openEditModal(cat)" class="btn-action edit-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                     Sửa
                   </button>
-                  <button @click="handleDeleteCategory(cat.id)" class="btn-action delete-btn">
+                  <button @click="handleDeleteCategory(cat)" class="btn-action delete-btn" :title="cat.productCount > 0 ? 'Không thể xóa vì còn sản phẩm' : 'Xóa danh mục'">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path></svg>
                     Xoá
                   </button>
@@ -201,14 +207,19 @@ export default {
       }
     };
 
-    const handleDeleteCategory = async (id) => {
-      if (confirm('Bạn có chắc chắn muốn xoá danh mục này? Các sản phẩm thuộc danh mục sẽ bị huỷ liên kết.')) {
+    const handleDeleteCategory = async (cat) => {
+      if (cat.productCount > 0) {
+        alert(`❌ Không thể xoá danh mục "${cat.name}" vì đang chứa ${cat.productCount} sản phẩm!\nVui lòng chuyển hoặc xóa các sản phẩm thuộc danh mục này trước.`);
+        return;
+      }
+      if (confirm(`Bạn có chắc chắn muốn xoá danh mục "${cat.name}"?`)) {
         try {
-          await axios.delete(`/api/admin/categories/${id}`);
+          const res = await axios.delete(`/api/admin/categories/${cat.id}`);
+          alert(res.data?.message || 'Xóa danh mục thành công.');
           fetchCategories();
         } catch (err) {
           console.error(err);
-          alert('Không thể xoá danh mục.');
+          alert(err.response?.data?.message || 'Không thể xoá danh mục.');
         }
       }
     };
@@ -406,5 +417,23 @@ export default {
 .loader {
   text-align: center;
   padding: 40px;
+}
+
+.badge-count {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-count.has-products {
+  background-color: #e3f2fd;
+  color: #1565c0;
+}
+
+.badge-count.no-products {
+  background-color: #f5f5f5;
+  color: #757575;
 }
 </style>

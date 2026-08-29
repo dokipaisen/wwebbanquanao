@@ -53,7 +53,7 @@
               </td>
               <td><strong>{{ prod.name }}</strong></td>
               <td>{{ prod.brand }}</td>
-              <td>{{ prod.categoryName || 'Không có' }}</td>
+              <td><span class="cat-tag">🏷️ {{ prod.categoryName || 'Chưa phân loại' }}</span></td>
               <td class="gold-bold">{{ formatCurrency(prod.price) }}</td>
               <td>
                 <span class="badge" :class="prod.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'">
@@ -830,6 +830,16 @@ export default {
 @keyframes slideIn {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
+}
+
+.cat-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  background-color: #f0f4f8;
+  color: #334e68;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
 }
 </style>
 

@@ -24,4 +24,7 @@ public class Category {
 
     @Column(name = "image_url")
     private String imageUrl;
+
+    @Transient
+    private Long productCount;
 }

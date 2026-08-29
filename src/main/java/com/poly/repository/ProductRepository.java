@@ -33,4 +33,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
 
     @Query("SELECT DISTINCT p.brand FROM Product p WHERE p.brand IS NOT NULL AND p.brand <> '' AND p.status = 'ACTIVE'")
     List<String> findUniqueBrands();
+
+    long countByCategoryId(Integer categoryId);
 }
