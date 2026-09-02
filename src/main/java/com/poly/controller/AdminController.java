@@ -76,6 +76,16 @@ public class AdminController {
             return ResponseEntity.badRequest().body(Map.of("message", "File rỗng."));
         }
 
+        if (file.getSize() > 5 * 1024 * 1024) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Kích thước tệp quá lớn. Vui lòng tải ảnh dưới 5MB."));
+        }
+
+        String originalFilename = file.getOriginalFilename();
+        String fileExtension = originalFilename != null && originalFilename.contains(".") ? originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase() : "";
+        if (!List.of(".jpg", ".jpeg", ".png", ".webp").contains(fileExtension)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Định dạng file không được hỗ trợ. Chỉ chấp nhận ảnh .jpg, .jpeg, .png, .webp."));
+        }
+
         try {
             File uploadDir = new File("uploads");
             if (!uploadDir.exists()) {
@@ -231,6 +241,22 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
+        if (product.getName() == null || product.getName().trim().length() < 3) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên sản phẩm phải có từ 3 đến 150 ký tự."));
+        }
+        if (product.getPrice() == null || product.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá bán sản phẩm phải lớn hơn 0 VND."));
+        }
+        if (product.getOriginalPrice() != null && product.getOriginalPrice().compareTo(BigDecimal.ZERO) > 0 && product.getOriginalPrice().compareTo(product.getPrice()) < 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá gốc không được nhỏ hơn giá bán."));
+        }
+        if (product.getCategoryId() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng chọn danh mục cho sản phẩm."));
+        }
+        if (product.getImageUrl() == null || product.getImageUrl().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng tải lên ảnh đại diện cho sản phẩm."));
+        }
+
         if (product.getRating() == null) product.setRating(BigDecimal.valueOf(5.0));
         if (product.getStatus() == null) product.setStatus("ACTIVE");
 
@@ -245,10 +271,20 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
+        if (productUpdates.getName() == null || productUpdates.getName().trim().length() < 3) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên sản phẩm phải có từ 3 đến 150 ký tự."));
+        }
+        if (productUpdates.getPrice() == null || productUpdates.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá bán sản phẩm phải lớn hơn 0 VND."));
+        }
+        if (productUpdates.getOriginalPrice() != null && productUpdates.getOriginalPrice().compareTo(BigDecimal.ZERO) > 0 && productUpdates.getOriginalPrice().compareTo(productUpdates.getPrice()) < 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá gốc không được nhỏ hơn giá bán."));
+        }
+
         Optional<Product> prodOpt = productRepository.findById(id);
         if (prodOpt.isPresent()) {
             Product existing = prodOpt.get();
-            existing.setName(productUpdates.getName());
+            existing.setName(productUpdates.getName().trim());
             existing.setDescription(productUpdates.getDescription());
             existing.setPrice(productUpdates.getPrice());
             existing.setOriginalPrice(productUpdates.getOriginalPrice());
@@ -309,12 +345,31 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
+        // Validate variants: empty size/color, negative stock, and duplicate (size + color)
+        java.util.Set<String> seenCombos = new java.util.HashSet<>();
+        for (ProductVariant pv : variants) {
+            if (pv.getSize() == null || pv.getSize().trim().isEmpty() ||
+                pv.getColor() == null || pv.getColor().trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng nhập đầy đủ Size và Màu sắc cho toàn bộ các dòng biến thể."));
+            }
+            if (pv.getStock() == null || pv.getStock() < 0) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Số lượng tồn kho phải là số nguyên không âm (>= 0)."));
+            }
+            String comboKey = pv.getSize().trim().toUpperCase() + "_" + pv.getColor().trim().toUpperCase();
+            if (seenCombos.contains(comboKey)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Phát hiện biến thể bị trùng lặp: Size \"" + pv.getSize().trim() + "\" và Màu \"" + pv.getColor().trim() + "\" đã tồn tại."));
+            }
+            seenCombos.add(comboKey);
+        }
+
         // Remove old variants
         List<ProductVariant> existing = productVariantRepository.findByProductId(id);
         productVariantRepository.deleteAll(existing);
 
         // Save new variants
         for (ProductVariant pv : variants) {
+            pv.setSize(pv.getSize().trim());
+            pv.setColor(pv.getColor().trim());
             pv.setProductId(id);
             pv.setId(null); // Force new creation
             productVariantRepository.save(pv);
@@ -329,6 +384,10 @@ public class AdminController {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
+        if (category.getName() == null || category.getName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên danh mục phải có từ 2 đến 50 ký tự."));
+        }
+        category.setName(category.getName().trim());
         Category saved = categoryRepository.save(category);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -339,10 +398,14 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
+        if (categoryUpdates.getName() == null || categoryUpdates.getName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên danh mục phải có từ 2 đến 50 ký tự."));
+        }
+
         Optional<Category> catOpt = categoryRepository.findById(id);
         if (catOpt.isPresent()) {
             Category existing = catOpt.get();
-            existing.setName(categoryUpdates.getName());
+            existing.setName(categoryUpdates.getName().trim());
             existing.setDescription(categoryUpdates.getDescription());
             existing.setImageUrl(categoryUpdates.getImageUrl());
             Category saved = categoryRepository.save(existing);
@@ -392,13 +455,29 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
-        if (userRepository.findByUsername(user.getUsername()).isPresent()) {
+        if (user.getUsername() == null || user.getUsername().trim().length() < 4) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên đăng nhập phải có tối thiểu 4 ký tự."));
+        }
+        if (user.getPassword() == null || user.getPassword().length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu cho tài khoản mới phải có tối thiểu 8 ký tự."));
+        }
+        if (user.getEmail() == null || !user.getEmail().trim().matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Định dạng email không hợp lệ."));
+        }
+        if (user.getFullName() == null || user.getFullName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Họ và tên phải có tối thiểu 2 ký tự."));
+        }
+
+        if (userRepository.findByUsername(user.getUsername().trim()).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Tên đăng nhập đã tồn tại."));
         }
-        if (userRepository.findByEmail(user.getEmail()).isPresent()) {
+        if (userRepository.findByEmail(user.getEmail().trim().toLowerCase()).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Email đã tồn tại."));
         }
 
+        user.setUsername(user.getUsername().trim());
+        user.setEmail(user.getEmail().trim().toLowerCase());
+        user.setFullName(user.getFullName().trim());
         user.setPassword(PasswordUtils.hash(user.getPassword()));
         User saved = userRepository.save(user);
         saved.setPassword(null);
@@ -411,25 +490,36 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
+        if (updates.getFullName() == null || updates.getFullName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Họ và tên phải có tối thiểu 2 ký tự."));
+        }
+        if (updates.getEmail() == null || !updates.getEmail().trim().matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Định dạng email không hợp lệ."));
+        }
+
         Optional<User> userOpt = userRepository.findById(id);
         if (userOpt.isPresent()) {
             User existing = userOpt.get();
+            String cleanEmail = updates.getEmail().trim().toLowerCase();
             
-            if (!existing.getEmail().equalsIgnoreCase(updates.getEmail())) {
-                if (userRepository.findByEmail(updates.getEmail()).isPresent()) {
+            if (!existing.getEmail().equalsIgnoreCase(cleanEmail)) {
+                if (userRepository.findByEmail(cleanEmail).isPresent()) {
                     return ResponseEntity.badRequest().body(Map.of("message", "Email đã tồn tại."));
                 }
             }
 
-            existing.setFullName(updates.getFullName());
-            existing.setEmail(updates.getEmail());
+            existing.setFullName(updates.getFullName().trim());
+            existing.setEmail(cleanEmail);
             existing.setPhone(updates.getPhone());
             existing.setAddress(updates.getAddress());
             existing.setRole(updates.getRole());
             existing.setStatus(updates.getStatus());
 
             if (updates.getPassword() != null && !updates.getPassword().trim().isEmpty()) {
-                existing.setPassword(PasswordUtils.hash(updates.getPassword()));
+                if (updates.getPassword().trim().length() < 8) {
+                    return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu cập nhật phải có tối thiểu 8 ký tự."));
+                }
+                existing.setPassword(PasswordUtils.hash(updates.getPassword().trim()));
             }
 
             User saved = userRepository.save(existing);
@@ -453,9 +543,24 @@ public class AdminController {
         if (!checkRole(session, List.of("ADMIN"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
-        if (promotionRepository.findByCode(promotion.getCode()).isPresent()) {
+        if (promotion.getCode() == null || promotion.getCode().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Mã giảm giá không được để trống."));
+        }
+        String cleanCode = promotion.getCode().trim().toUpperCase();
+        if (promotionRepository.findByCode(cleanCode).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Mã giảm giá đã tồn tại."));
         }
+        if (promotion.getDiscountValue() == null || promotion.getDiscountValue().compareTo(BigDecimal.ZERO) <= 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá trị giảm giá phải lớn hơn 0."));
+        }
+        if ("PERCENTAGE".equals(promotion.getDiscountType()) && promotion.getDiscountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Phần trăm giảm giá không được vượt quá 100%."));
+        }
+        if (promotion.getStartDate() != null && promotion.getEndDate() != null && promotion.getEndDate().before(promotion.getStartDate())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Ngày kết thúc phải sau ngày bắt đầu."));
+        }
+
+        promotion.setCode(cleanCode);
         Promotion saved = promotionRepository.save(promotion);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -466,10 +571,23 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
 
+        if (promoUpdates.getCode() == null || promoUpdates.getCode().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Mã giảm giá không được để trống."));
+        }
+        if (promoUpdates.getDiscountValue() == null || promoUpdates.getDiscountValue().compareTo(BigDecimal.ZERO) <= 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá trị giảm giá phải lớn hơn 0."));
+        }
+        if ("PERCENTAGE".equals(promoUpdates.getDiscountType()) && promoUpdates.getDiscountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Phần trăm giảm giá không được vượt quá 100%."));
+        }
+        if (promoUpdates.getStartDate() != null && promoUpdates.getEndDate() != null && promoUpdates.getEndDate().before(promoUpdates.getStartDate())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Ngày kết thúc phải sau ngày bắt đầu."));
+        }
+
         Optional<Promotion> promoOpt = promotionRepository.findById(id);
         if (promoOpt.isPresent()) {
             Promotion existing = promoOpt.get();
-            existing.setCode(promoUpdates.getCode());
+            existing.setCode(promoUpdates.getCode().trim().toUpperCase());
             existing.setDiscountType(promoUpdates.getDiscountType());
             existing.setDiscountValue(promoUpdates.getDiscountValue());
             existing.setMinOrderValue(promoUpdates.getMinOrderValue());
@@ -511,8 +629,16 @@ public class AdminController {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
+        if (banner.getTitle() == null || banner.getTitle().trim().length() < 3) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tiêu đề banner tối thiểu 3 ký tự."));
+        }
+        if (banner.getImageUrl() == null || banner.getImageUrl().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng cung cấp hình ảnh cho banner."));
+        }
+
+        banner.setTitle(banner.getTitle().trim());
         if (banner.getActive() == null) banner.setActive(true);
-        if (banner.getDisplayOrder() == null) banner.setDisplayOrder(0);
+        if (banner.getDisplayOrder() == null || banner.getDisplayOrder() < 0) banner.setDisplayOrder(0);
         Banner saved = bannerRepository.save(banner);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -522,14 +648,21 @@ public class AdminController {
         if (!checkRole(session, List.of("ADMIN", "EMPLOYEE"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Không có quyền thực hiện."));
         }
+        if (bannerUpdates.getTitle() == null || bannerUpdates.getTitle().trim().length() < 3) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tiêu đề banner tối thiểu 3 ký tự."));
+        }
+        if (bannerUpdates.getImageUrl() == null || bannerUpdates.getImageUrl().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng cung cấp hình ảnh cho banner."));
+        }
+
         Optional<Banner> bannerOpt = bannerRepository.findById(id);
         if (bannerOpt.isPresent()) {
             Banner existing = bannerOpt.get();
-            existing.setTitle(bannerUpdates.getTitle());
+            existing.setTitle(bannerUpdates.getTitle().trim());
             existing.setImageUrl(bannerUpdates.getImageUrl());
             existing.setLinkUrl(bannerUpdates.getLinkUrl());
             existing.setActive(bannerUpdates.getActive());
-            existing.setDisplayOrder(bannerUpdates.getDisplayOrder());
+            existing.setDisplayOrder(bannerUpdates.getDisplayOrder() != null && bannerUpdates.getDisplayOrder() >= 0 ? bannerUpdates.getDisplayOrder() : 0);
             Banner saved = bannerRepository.save(existing);
             return ResponseEntity.ok(saved);
         }

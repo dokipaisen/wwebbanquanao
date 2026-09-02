@@ -68,6 +68,24 @@ export const useAuthStore = defineStore('auth', {
         this.loading = false;
       }
     },
+ 
+    async checkUsernameAvailable(username) {
+      try {
+        const response = await axios.get('/api/auth/check-username', { params: { username } });
+        return response.data;
+      } catch (err) {
+        return { available: false, message: err.response?.data?.message || 'Tên đăng nhập không hợp lệ hoặc đã tồn tại.' };
+      }
+    },
+
+    async checkEmailAvailable(email) {
+      try {
+        const response = await axios.get('/api/auth/check-email', { params: { email } });
+        return response.data;
+      } catch (err) {
+        return { available: false, message: err.response?.data?.message || 'Email không hợp lệ hoặc đã được sử dụng.' };
+      }
+    },
 
     async register(userData) {
       this.loading = true;

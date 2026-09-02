@@ -64,6 +64,25 @@ public class OrderController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Vui lòng đăng nhập để thanh toán."));
         }
 
+        if (request.getFullName() == null || request.getFullName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng nhập họ và tên người nhận hợp lệ (tối thiểu 2 ký tự)."));
+        }
+        if (request.getPhone() == null || request.getPhone().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng nhập số điện thoại người nhận."));
+        }
+        String cleanPhone = request.getPhone().trim().replaceAll("[\\s.-]", "");
+        if (!cleanPhone.matches("^(03|05|07|08|09)\\d{8}$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Số điện thoại nhận hàng không hợp lệ (cần đúng 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09)."));
+        }
+        request.setPhone(cleanPhone);
+
+        if (request.getAddress() == null || request.getAddress().trim().length() < 10) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Địa chỉ nhận hàng quá ngắn. Vui lòng nhập địa chỉ cụ thể (tối thiểu 10 ký tự gồm số nhà, tên đường, phường/xã, quận/huyện)."));
+        }
+        if (request.getPaymentMethod() == null || (!request.getPaymentMethod().equals("COD") && !request.getPaymentMethod().equals("BANK_TRANSFER"))) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng chọn phương thức thanh toán hợp lệ (COD hoặc Chuyển khoản ngân hàng)."));
+        }
+
         // 1. Fetch user's cart items
         List<CartItem> cartItems = cartItemRepository.findByUserId(currentUser.getId());
         if (cartItems.isEmpty()) {

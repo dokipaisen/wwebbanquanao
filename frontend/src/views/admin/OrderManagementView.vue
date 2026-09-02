@@ -8,13 +8,13 @@
     <!-- Filter Widget -->
     <div class="card filter-card">
       <div class="filter-grid">
-        <div class="form-group">
+        <div class="form-group" :class="{ 'has-error': dateFilterError }">
           <label>Từ ngày</label>
-          <input type="date" v-model="filters.startDate" class="form-control" @change="fetchOrders">
+          <input type="date" v-model="filters.startDate" class="form-control" :class="{ 'is-invalid': dateFilterError }" @change="handleDateFilterChange">
         </div>
-        <div class="form-group">
+        <div class="form-group" :class="{ 'has-error': dateFilterError }">
           <label>Đến ngày</label>
-          <input type="date" v-model="filters.endDate" class="form-control" @change="fetchOrders">
+          <input type="date" v-model="filters.endDate" class="form-control" :class="{ 'is-invalid': dateFilterError }" @change="handleDateFilterChange">
         </div>
         <div class="form-group">
           <label>Tháng</label>
@@ -31,6 +31,7 @@
           </select>
         </div>
       </div>
+      <p v-if="dateFilterError" class="field-error" style="margin-top: 8px;">⚠ {{ dateFilterError }}</p>
     </div>
 
     <!-- Orders Table -->
@@ -112,6 +113,11 @@
             </div>
           </div>
 
+          <!-- Modal Error Alert -->
+          <div v-if="modalError" class="alert alert-error" style="margin-bottom: 15px;">
+            ⚠ {{ modalError }}
+          </div>
+
           <!-- Form status selectors -->
           <form @submit.prevent="saveOrderStatus" class="status-form">
             <div class="form-group">
@@ -159,6 +165,8 @@ export default {
     const selectedOrder = ref(null);
     const selectedOrderItems = ref([]);
     const orderItemsLoading = ref(false);
+    const modalError = ref('');
+    const dateFilterError = ref('');
 
     const filters = reactive({
       startDate: '',
@@ -171,6 +179,17 @@ export default {
       status: '',
       paymentStatus: ''
     });
+
+    const handleDateFilterChange = () => {
+      dateFilterError.value = '';
+      if (filters.startDate && filters.endDate) {
+        if (new Date(filters.startDate) > new Date(filters.endDate)) {
+          dateFilterError.value = 'Đến ngày phải lớn hơn hoặc bằng Từ ngày.';
+          return;
+        }
+      }
+      fetchOrders();
+    };
 
     const fetchOrders = async () => {
       loading.value = true;
@@ -194,6 +213,7 @@ export default {
       selectedOrder.value = order;
       statusForm.status = order.status;
       statusForm.paymentStatus = order.paymentStatus;
+      modalError.value = '';
       showModal.value = true;
       
       orderItemsLoading.value = true;
@@ -209,13 +229,14 @@ export default {
     };
 
     const saveOrderStatus = async () => {
+      modalError.value = '';
       try {
         await axios.put(`/api/admin/orders/${selectedOrder.value.id}/status?status=${statusForm.status}&paymentStatus=${statusForm.paymentStatus}`);
         showModal.value = false;
         fetchOrders();
       } catch (err) {
         console.error(err);
-        alert('Cập nhật trạng thái đơn hàng thất bại.');
+        modalError.value = err.response?.data?.message || 'Cập nhật trạng thái đơn hàng thất bại.';
       }
     };
 
@@ -262,7 +283,10 @@ export default {
       orders,
       loading,
       filters,
+      dateFilterError,
+      handleDateFilterChange,
       showModal,
+      modalError,
       selectedOrder,
       selectedOrderItems,
       orderItemsLoading,

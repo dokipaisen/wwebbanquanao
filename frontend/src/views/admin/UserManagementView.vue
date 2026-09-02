@@ -63,58 +63,120 @@
           <button @click="showModal = false" class="close-modal">&times;</button>
         </div>
 
-        <form @submit.prevent="saveUser" class="modal-form">
-          <div class="form-group">
+        <!-- Modal Error Alert -->
+        <div v-if="modalError" class="alert alert-error" style="margin-bottom: 15px;">
+          ⚠ {{ modalError }}
+        </div>
+
+        <form @submit.prevent="saveUser" class="modal-form" novalidate>
+          <div class="form-group" :class="{ 'has-error': errors.username }">
             <label for="u-username">Tên đăng nhập (Username) *</label>
             <input 
               type="text" 
               id="u-username" 
               v-model="userForm.username" 
-              required 
+              @input="errors.username = ''"
               class="form-control"
+              :class="{ 'is-invalid': errors.username }"
               :disabled="isEditMode"
+              placeholder="Từ 4-20 ký tự, không dấu..."
             >
+            <span v-if="errors.username" class="field-error">⚠ {{ errors.username }}</span>
           </div>
 
-          <div class="form-group" v-if="!isEditMode">
+          <div class="form-group" :class="{ 'has-error': errors.password }" v-if="!isEditMode">
             <label for="u-password">Mật khẩu *</label>
-            <input 
-              type="password" 
-              id="u-password" 
-              v-model="userForm.password" 
-              required 
-              class="form-control"
-            >
+            <div class="pwd-input-group">
+              <input 
+                :type="showAdminPassword ? 'text' : 'password'" 
+                id="u-password" 
+                v-model="userForm.password" 
+                @input="errors.password = ''"
+                class="form-control"
+                :class="{ 'is-invalid': errors.password }"
+                placeholder="Tối thiểu 8 ký tự..."
+              >
+              <button type="button" class="pwd-toggle-btn" @click="showAdminPassword = !showAdminPassword" title="Ẩn/Hiện">
+                <span v-if="showAdminPassword">👁️</span>
+                <span v-else>👁️‍🗨️</span>
+              </button>
+            </div>
+            <span v-if="errors.password" class="field-error">⚠ {{ errors.password }}</span>
           </div>
-          <div class="form-group" v-else>
+          <div class="form-group" :class="{ 'has-error': errors.password }" v-else>
             <label for="u-password-edit">Đổi mật khẩu mới (để trống nếu giữ nguyên)</label>
-            <input 
-              type="password" 
-              id="u-password-edit" 
-              v-model="userForm.password" 
-              class="form-control"
-              placeholder="Nhập mật khẩu mới nếu muốn thay đổi..."
-            >
+            <div class="pwd-input-group">
+              <input 
+                :type="showAdminPassword ? 'text' : 'password'" 
+                id="u-password-edit" 
+                v-model="userForm.password" 
+                @input="errors.password = ''"
+                class="form-control"
+                :class="{ 'is-invalid': errors.password }"
+                placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)..."
+              >
+              <button type="button" class="pwd-toggle-btn" @click="showAdminPassword = !showAdminPassword" title="Ẩn/Hiện">
+                <span v-if="showAdminPassword">👁️</span>
+                <span v-else>👁️‍🗨️</span>
+              </button>
+            </div>
+            <span v-if="errors.password" class="field-error">⚠ {{ errors.password }}</span>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" :class="{ 'has-error': errors.fullName }">
             <label for="u-fullname">Họ và tên *</label>
-            <input type="text" id="u-fullname" v-model="userForm.fullName" required class="form-control">
+            <input 
+              type="text" 
+              id="u-fullname" 
+              v-model="userForm.fullName" 
+              @input="errors.fullName = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.fullName }"
+              placeholder="Ví dụ: Nguyễn Văn A..."
+            >
+            <span v-if="errors.fullName" class="field-error">⚠ {{ errors.fullName }}</span>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" :class="{ 'has-error': errors.email }">
             <label for="u-email">Email *</label>
-            <input type="email" id="u-email" v-model="userForm.email" required class="form-control">
+            <input 
+              type="email" 
+              id="u-email" 
+              v-model="userForm.email" 
+              @input="errors.email = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.email }"
+              placeholder="user@example.com..."
+            >
+            <span v-if="errors.email" class="field-error">⚠ {{ errors.email }}</span>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" :class="{ 'has-error': errors.phone }">
             <label for="u-phone">Số điện thoại</label>
-            <input type="tel" id="u-phone" v-model="userForm.phone" class="form-control">
+            <input 
+              type="tel" 
+              id="u-phone" 
+              v-model="userForm.phone" 
+              @input="filterUserPhone"
+              class="form-control"
+              :class="{ 'is-invalid': errors.phone }"
+              placeholder="Ví dụ: 0987654321..."
+            >
+            <span v-if="errors.phone" class="field-error">⚠ {{ errors.phone }}</span>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" :class="{ 'has-error': errors.address }">
             <label for="u-address">Địa chỉ</label>
-            <input type="text" id="u-address" v-model="userForm.address" class="form-control">
+            <input 
+              type="text" 
+              id="u-address" 
+              v-model="userForm.address" 
+              @input="errors.address = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.address }"
+              placeholder="Địa chỉ cư trú..."
+            >
+            <span v-if="errors.address" class="field-error">⚠ {{ errors.address }}</span>
           </div>
 
           <div class="form-group">
@@ -127,7 +189,7 @@
           </div>
 
           <div class="form-group">
-            <label for="u-status">Trạng thái</label>
+            <label for="u-status">Trạng thái *</label>
             <select id="u-status" v-model="userForm.status" required class="form-control">
               <option value="ACTIVE">ACTIVE (Hoạt động)</option>
               <option value="INACTIVE">INACTIVE (Khoá tài khoản)</option>
@@ -146,6 +208,15 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue';
+import {
+  validateUsername,
+  validateFullName,
+  validateEmail,
+  validatePassword,
+  validatePhone,
+  validateAddress,
+  scrollToFirstError
+} from '../../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -157,6 +228,8 @@ export default {
     const showModal = ref(false);
     const isEditMode = ref(false);
     const editId = ref(null);
+    const showAdminPassword = ref(false);
+    const modalError = ref('');
 
     const userForm = reactive({
       username: '',
@@ -168,6 +241,82 @@ export default {
       role: 'CUSTOMER',
       status: 'ACTIVE'
     });
+
+    const errors = reactive({
+      username: '',
+      password: '',
+      fullName: '',
+      email: '',
+      phone: '',
+      address: ''
+    });
+
+    const filterUserPhone = () => {
+      userForm.phone = userForm.phone.replace(/[^\d]/g, '');
+      errors.phone = '';
+    };
+
+    const validateUserForm = () => {
+      errors.username = '';
+      errors.password = '';
+      errors.fullName = '';
+      errors.email = '';
+      errors.phone = '';
+      errors.address = '';
+      let isValid = true;
+
+      if (!isEditMode.value) {
+        const uRes = validateUsername(userForm.username);
+        if (!uRes.valid) {
+          errors.username = uRes.message;
+          isValid = false;
+        }
+
+        const pRes = validatePassword(userForm.password, userForm.username);
+        if (!pRes.valid) {
+          errors.password = pRes.message;
+          isValid = false;
+        }
+      } else {
+        if (userForm.password && userForm.password.trim()) {
+          const pRes = validatePassword(userForm.password, userForm.username);
+          if (!pRes.valid) {
+            errors.password = pRes.message;
+            isValid = false;
+          }
+        }
+      }
+
+      const fRes = validateFullName(userForm.fullName);
+      if (!fRes.valid) {
+        errors.fullName = fRes.message;
+        isValid = false;
+      }
+
+      const eRes = validateEmail(userForm.email);
+      if (!eRes.valid) {
+        errors.email = eRes.message;
+        isValid = false;
+      }
+
+      if (userForm.phone) {
+        const phRes = validatePhone(userForm.phone, false);
+        if (!phRes.valid) {
+          errors.phone = phRes.message;
+          isValid = false;
+        }
+      }
+
+      if (userForm.address) {
+        const aRes = validateAddress(userForm.address, false, 6);
+        if (!aRes.valid) {
+          errors.address = aRes.message;
+          isValid = false;
+        }
+      }
+
+      return isValid;
+    };
 
     const fetchUsers = async () => {
       loading.value = true;
@@ -184,6 +333,8 @@ export default {
     const openCreateModal = () => {
       isEditMode.value = false;
       editId.value = null;
+      modalError.value = '';
+      showAdminPassword.value = false;
       userForm.username = '';
       userForm.password = '';
       userForm.fullName = '';
@@ -192,29 +343,45 @@ export default {
       userForm.address = '';
       userForm.role = 'CUSTOMER';
       userForm.status = 'ACTIVE';
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const openEditModal = (u) => {
       isEditMode.value = true;
       editId.value = u.id;
+      modalError.value = '';
+      showAdminPassword.value = false;
       userForm.username = u.username;
-      userForm.password = ''; // empty, don't display hashed pass
+      userForm.password = '';
       userForm.fullName = u.fullName;
       userForm.email = u.email;
       userForm.phone = u.phone || '';
       userForm.address = u.address || '';
       userForm.role = u.role;
       userForm.status = u.status;
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const saveUser = async () => {
+      modalError.value = '';
+      if (!validateUserForm()) {
+        scrollToFirstError('.modal-content');
+        return;
+      }
+
       try {
-        const payload = { ...userForm };
+        const payload = {
+          ...userForm,
+          username: userForm.username.trim(),
+          fullName: userForm.fullName.trim(),
+          email: userForm.email.trim(),
+          phone: userForm.phone.trim(),
+          address: userForm.address.trim()
+        };
         if (isEditMode.value) {
-          // If password field is empty, don't update it
-          if (!payload.password.trim()) {
+          if (!payload.password || !payload.password.trim()) {
             delete payload.password;
           }
           await axios.put(`/api/admin/users/${editId.value}`, payload);
@@ -225,8 +392,8 @@ export default {
         showModal.value = false;
         fetchUsers();
       } catch (err) {
-        console.error(err);
-        alert(err.response?.data?.message || 'Có lỗi xảy ra.');
+        modalError.value = err.response?.data?.message || 'Có lỗi xảy ra.';
+        scrollToFirstError('.modal-content');
       }
     };
 
@@ -240,6 +407,10 @@ export default {
       showModal,
       isEditMode,
       userForm,
+      errors,
+      showAdminPassword,
+      modalError,
+      filterUserPhone,
       openCreateModal,
       openEditModal,
       saveUser

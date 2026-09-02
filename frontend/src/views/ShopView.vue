@@ -69,20 +69,25 @@
           <div class="price-inputs">
             <input 
               type="number" 
+              min="0"
               v-model.number="filters.minPrice" 
               placeholder="Từ" 
-              @change="handleFilterChange"
+              @input="handlePriceInput"
               class="form-control price-input"
+              :class="{ 'is-invalid': priceError }"
             >
             <span class="price-separator">-</span>
             <input 
               type="number" 
+              min="0"
               v-model.number="filters.maxPrice" 
               placeholder="Đến" 
-              @change="handleFilterChange"
+              @input="handlePriceInput"
               class="form-control price-input"
+              :class="{ 'is-invalid': priceError }"
             >
           </div>
+          <span v-if="priceError" class="field-error">⚠ {{ priceError }}</span>
           <button @click="resetPriceFilter" class="btn btn-outline btn-sm reset-price-btn">Xoá lọc giá</button>
         </div>
       </aside>
@@ -133,6 +138,7 @@
 <script>
 import { ref, reactive, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { validatePriceRange } from '../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -145,6 +151,7 @@ export default {
     const brands = ref([]);
     const products = ref([]);
     const loading = ref(true);
+    const priceError = ref('');
 
     const filters = reactive({
       keyword: '',
@@ -153,6 +160,19 @@ export default {
       minPrice: null,
       maxPrice: null
     });
+
+    const handlePriceInput = () => {
+      priceError.value = '';
+      if (filters.minPrice !== null && filters.minPrice < 0) filters.minPrice = 0;
+      if (filters.maxPrice !== null && filters.maxPrice < 0) filters.maxPrice = 0;
+
+      const pRes = validatePriceRange(filters.minPrice, filters.maxPrice);
+      if (!pRes.valid) {
+        priceError.value = pRes.message;
+        return;
+      }
+      fetchProducts();
+    };
 
     const fetchCategoriesAndBrands = async () => {
       try {
@@ -247,6 +267,8 @@ export default {
       products,
       loading,
       filters,
+      priceError,
+      handlePriceInput,
       selectCategory,
       selectBrand,
       handleFilterChange,

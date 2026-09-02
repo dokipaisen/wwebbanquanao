@@ -70,20 +70,28 @@
             <button @click="showModal = false" class="close-modal">&times;</button>
           </div>
 
-          <form @submit.prevent="saveBanner" class="modal-form">
-            <div class="form-group">
-              <label for="m-title">Tiêu đề Banner</label>
+          <!-- Modal Error Alert -->
+          <div v-if="modalError" class="alert alert-error" style="margin-bottom: 15px;">
+            ⚠ {{ modalError }}
+          </div>
+
+          <form @submit.prevent="saveBanner" class="modal-form" novalidate>
+            <div class="form-group" :class="{ 'has-error': errors.title }">
+              <label for="m-title">Tiêu đề Banner *</label>
               <input 
                 type="text" 
                 id="m-title" 
                 v-model="bannerForm.title" 
-                placeholder="ví dụ: BỘ SƯU TẬP MÙA HÈ 2026..."
+                @input="errors.title = ''"
+                placeholder="Ví dụ: BỘ SƯU TẬP MÙA HÈ 2026..."
                 class="form-control"
+                :class="{ 'is-invalid': errors.title }"
               >
+              <span v-if="errors.title" class="field-error">⚠ {{ errors.title }}</span>
             </div>
 
             <!-- Image Upload & URL input -->
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': errors.imageUrl }">
               <label>Hình ảnh Banner *</label>
               <div class="image-upload-wrapper">
                 <div class="img-preview" v-if="bannerForm.imageUrl">
@@ -91,10 +99,10 @@
                   <button type="button" @click="bannerForm.imageUrl = ''" class="remove-preview-btn" title="Xóa ảnh">&times;</button>
                 </div>
                 <div class="upload-trigger" v-else>
-                  <input type="file" @change="uploadBannerImage" accept="image/*" class="file-input-hide" id="banner-img-upload">
+                  <input type="file" @change="uploadBannerImage" accept="image/jpeg,image/png,image/webp" class="file-input-hide" id="banner-img-upload">
                   <label for="banner-img-upload" class="upload-label">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                    <span>Tải ảnh lên từ máy tính</span>
+                    <span>Tải ảnh lên từ máy tính (Tối đa 5MB)</span>
                   </label>
                 </div>
                 <p v-if="uploading" class="uploading-text">Đang tải ảnh lên...</p>
@@ -105,11 +113,13 @@
                 <input 
                   type="text" 
                   v-model="bannerForm.imageUrl" 
-                  required 
+                  @input="errors.imageUrl = ''"
                   placeholder="http://... hoặc /uploads/..."
                   class="form-control"
+                  :class="{ 'is-invalid': errors.imageUrl }"
                 >
               </div>
+              <span v-if="errors.imageUrl" class="field-error">⚠ {{ errors.imageUrl }}</span>
             </div>
 
             <div class="form-group">
@@ -118,19 +128,23 @@
                 type="text" 
                 id="m-linkUrl" 
                 v-model="bannerForm.linkUrl" 
-                placeholder="ví dụ: /shop hoặc /products/1"
+                placeholder="Ví dụ: /shop hoặc /products/1..."
                 class="form-control"
               >
             </div>
 
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': errors.displayOrder }">
               <label for="m-displayOrder">Thứ tự hiển thị</label>
               <input 
                 type="number" 
                 id="m-displayOrder" 
+                min="0"
                 v-model.number="bannerForm.displayOrder" 
+                @input="errors.displayOrder = ''"
                 class="form-control"
+                :class="{ 'is-invalid': errors.displayOrder }"
               >
+              <span v-if="errors.displayOrder" class="field-error">⚠ {{ errors.displayOrder }}</span>
             </div>
 
             <div class="form-group checkbox-group">
@@ -157,6 +171,7 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue';
+import { validateBannerTitle, validateImageFile, scrollToFirstError } from '../../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -168,7 +183,7 @@ export default {
     const isEditMode = ref(false);
     const submitting = ref(false);
     const uploading = ref(false);
-    const errorMessage = ref('');
+    const modalError = ref('');
     const currentId = ref(null);
 
     const bannerForm = reactive({
@@ -178,6 +193,37 @@ export default {
       displayOrder: 0,
       active: true
     });
+
+    const errors = reactive({
+      title: '',
+      imageUrl: '',
+      displayOrder: ''
+    });
+
+    const validateBannerForm = () => {
+      errors.title = '';
+      errors.imageUrl = '';
+      errors.displayOrder = '';
+      let isValid = true;
+
+      const tRes = validateBannerTitle(bannerForm.title);
+      if (!tRes.valid) {
+        errors.title = tRes.message;
+        isValid = false;
+      }
+
+      if (!bannerForm.imageUrl || !bannerForm.imageUrl.trim()) {
+        errors.imageUrl = 'Vui lòng tải lên hoặc cung cấp đường dẫn ảnh banner.';
+        isValid = false;
+      }
+
+      if (bannerForm.displayOrder !== null && bannerForm.displayOrder < 0) {
+        errors.displayOrder = 'Thứ tự hiển thị không được là số âm.';
+        isValid = false;
+      }
+
+      return isValid;
+    };
 
     const fetchBanners = async () => {
       loading.value = true;
@@ -195,6 +241,15 @@ export default {
       const file = event.target.files[0];
       if (!file) return;
 
+      const fRes = validateImageFile(file);
+      if (!fRes.valid) {
+        modalError.value = fRes.message;
+        errors.imageUrl = fRes.message;
+        return;
+      }
+      errors.imageUrl = '';
+      modalError.value = '';
+
       const formData = new FormData();
       formData.append('file', file);
       
@@ -207,7 +262,7 @@ export default {
         bannerForm.imageUrl = response.data.url;
       } catch (err) {
         console.error('Lỗi upload ảnh:', err);
-        alert('Tải ảnh lên thất bại!');
+        modalError.value = err.response?.data?.message || 'Tải ảnh lên thất bại!';
       } finally {
         uploading.value = false;
       }
@@ -216,37 +271,44 @@ export default {
     const openCreateModal = () => {
       isEditMode.value = false;
       currentId.value = null;
-      errorMessage.value = '';
+      modalError.value = '';
       bannerForm.title = '';
       bannerForm.imageUrl = '';
       bannerForm.linkUrl = '/shop';
       bannerForm.displayOrder = banners.value.length + 1;
       bannerForm.active = true;
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const openEditModal = (b) => {
       isEditMode.value = true;
       currentId.value = b.id;
-      errorMessage.value = '';
+      modalError.value = '';
       bannerForm.title = b.title || '';
       bannerForm.imageUrl = b.imageUrl || '';
       bannerForm.linkUrl = b.linkUrl || '/shop';
       bannerForm.displayOrder = b.displayOrder ?? 0;
       bannerForm.active = b.active ?? true;
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const saveBanner = async () => {
+      modalError.value = '';
+      if (!validateBannerForm()) {
+        scrollToFirstError('.modal-content');
+        return;
+      }
+
       submitting.value = true;
-      errorMessage.value = '';
 
       try {
         const payload = {
-          title: bannerForm.title,
-          imageUrl: bannerForm.imageUrl,
-          linkUrl: bannerForm.linkUrl,
-          displayOrder: bannerForm.displayOrder,
+          title: bannerForm.title.trim(),
+          imageUrl: bannerForm.imageUrl.trim(),
+          linkUrl: bannerForm.linkUrl ? bannerForm.linkUrl.trim() : '/shop',
+          displayOrder: bannerForm.displayOrder || 0,
           active: bannerForm.active
         };
 
@@ -259,7 +321,8 @@ export default {
         showModal.value = false;
         fetchBanners();
       } catch (err) {
-        errorMessage.value = err.response?.data?.message || 'Không thể lưu Banner. Vui lòng thử lại.';
+        modalError.value = err.response?.data?.message || 'Không thể lưu Banner. Vui lòng thử lại.';
+        scrollToFirstError('.modal-content');
       } finally {
         submitting.value = false;
       }
@@ -286,8 +349,9 @@ export default {
       isEditMode,
       submitting,
       uploading,
-      errorMessage,
+      modalError,
       bannerForm,
+      errors,
       uploadBannerImage,
       openCreateModal,
       openEditModal,

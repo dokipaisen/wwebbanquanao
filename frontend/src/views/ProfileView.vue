@@ -50,34 +50,68 @@
           <h2>Thông tin cá nhân</h2>
           <p class="tab-subtitle">Cập nhật thông tin tài khoản và địa chỉ giao hàng mặc định.</p>
           
-          <form @submit.prevent="handleUpdateProfile">
+          <form @submit.prevent="handleUpdateProfile" novalidate>
             <div class="form-group">
               <label for="p-username">Tên đăng nhập (không thể thay đổi)</label>
               <input type="text" id="p-username" :value="authStore.user?.username" readonly class="form-control readonly-input">
             </div>
 
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': profileErrors.fullName }">
               <label for="p-fullName">Họ và tên *</label>
-              <input type="text" id="p-fullName" v-model="profileForm.fullName" required class="form-control">
+              <input 
+                type="text" 
+                id="p-fullName" 
+                v-model="profileForm.fullName" 
+                @input="profileErrors.fullName = ''"
+                class="form-control"
+                :class="{ 'is-invalid': profileErrors.fullName }"
+              >
+              <span v-if="profileErrors.fullName" class="field-error">⚠ {{ profileErrors.fullName }}</span>
             </div>
 
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': profileErrors.email }">
               <label for="p-email">Địa chỉ Email *</label>
-              <input type="email" id="p-email" v-model="profileForm.email" required class="form-control">
+              <input 
+                type="email" 
+                id="p-email" 
+                v-model="profileForm.email" 
+                @input="profileErrors.email = ''"
+                class="form-control"
+                :class="{ 'is-invalid': profileErrors.email }"
+              >
+              <span v-if="profileErrors.email" class="field-error">⚠ {{ profileErrors.email }}</span>
             </div>
 
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': profileErrors.phone }">
               <label for="p-phone">Số điện thoại</label>
-              <input type="tel" id="p-phone" v-model="profileForm.phone" class="form-control">
+              <input 
+                type="tel" 
+                id="p-phone" 
+                v-model="profileForm.phone" 
+                @input="filterProfilePhone"
+                placeholder="Ví dụ: 0987654321..."
+                class="form-control"
+                :class="{ 'is-invalid': profileErrors.phone }"
+              >
+              <span v-if="profileErrors.phone" class="field-error">⚠ {{ profileErrors.phone }}</span>
             </div>
 
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': profileErrors.address }">
               <label for="p-address">Địa chỉ giao hàng mặc định</label>
-              <input type="text" id="p-address" v-model="profileForm.address" class="form-control">
+              <input 
+                type="text" 
+                id="p-address" 
+                v-model="profileForm.address" 
+                @input="profileErrors.address = ''"
+                placeholder="Số nhà, đường, phường/xã, quận/huyện..."
+                class="form-control"
+                :class="{ 'is-invalid': profileErrors.address }"
+              >
+              <span v-if="profileErrors.address" class="field-error">⚠ {{ profileErrors.address }}</span>
             </div>
 
             <button type="submit" class="btn btn-primary" :disabled="authStore.loading">
-              Lưu thay đổi
+              {{ authStore.loading ? 'Đang lưu...' : 'Lưu thay đổi' }}
             </button>
           </form>
         </div>
@@ -159,26 +193,85 @@
           <h2>Đổi mật khẩu</h2>
           <p class="tab-subtitle">Bảo mật tài khoản của bạn bằng cách đổi mật khẩu định kỳ.</p>
 
-          <form @submit.prevent="handleChangePassword">
-            <div class="form-group">
+          <form @submit.prevent="handleChangePassword" novalidate>
+            <div class="form-group" :class="{ 'has-error': passwordErrors.oldPassword }">
               <label for="oldPassword">Mật khẩu hiện tại *</label>
-              <input type="password" id="oldPassword" v-model="passwordForm.oldPassword" required class="form-control">
+              <div class="pwd-input-group">
+                <input 
+                  :type="showOldPassword ? 'text' : 'password'" 
+                  id="oldPassword" 
+                  v-model="passwordForm.oldPassword" 
+                  @input="passwordErrors.oldPassword = ''"
+                  class="form-control"
+                  :class="{ 'is-invalid': passwordErrors.oldPassword }"
+                >
+                <button type="button" class="pwd-toggle-btn" @click="showOldPassword = !showOldPassword" title="Ẩn/Hiện">
+                  <span v-if="showOldPassword">👁️</span>
+                  <span v-else>👁️‍🗨️</span>
+                </button>
+              </div>
+              <span v-if="passwordErrors.oldPassword" class="field-error">⚠ {{ passwordErrors.oldPassword }}</span>
             </div>
 
-            <div class="form-group">
-              <label for="newPassword">Mật khẩu mới *</label>
-              <input type="password" id="newPassword" v-model="passwordForm.newPassword" required class="form-control">
+            <div class="form-group" :class="{ 'has-error': passwordErrors.newPassword }">
+              <label for="newPassword">Mật khẩu mới (Tối thiểu 8 ký tự) *</label>
+              <div class="pwd-input-group">
+                <input 
+                  :type="showNewPassword ? 'text' : 'password'" 
+                  id="newPassword" 
+                  v-model="passwordForm.newPassword" 
+                  @input="passwordErrors.newPassword = ''"
+                  class="form-control"
+                  :class="{ 'is-invalid': passwordErrors.newPassword }"
+                >
+                <button type="button" class="pwd-toggle-btn" @click="showNewPassword = !showNewPassword" title="Ẩn/Hiện">
+                  <span v-if="showNewPassword">👁️</span>
+                  <span v-else>👁️‍🗨️</span>
+                </button>
+              </div>
+              <span v-if="passwordErrors.newPassword" class="field-error">⚠ {{ passwordErrors.newPassword }}</span>
+
+              <!-- Strength meter -->
+              <div class="pwd-strength-container" v-if="passwordForm.newPassword">
+                <div class="pwd-strength-bar">
+                  <div 
+                    class="pwd-strength-fill" 
+                    :style="{ width: newPwdStrength.percent + '%', backgroundColor: newPwdStrength.color }"
+                  ></div>
+                </div>
+                <div class="pwd-strength-meta">
+                  <span>Độ mạnh mật khẩu:</span>
+                  <strong :style="{ color: newPwdStrength.color }">{{ newPwdStrength.label }}</strong>
+                </div>
+              </div>
             </div>
 
-            <div class="form-group">
+            <div class="form-group" :class="{ 'has-error': passwordErrors.confirmPassword }">
               <label for="confirmPassword">Xác nhận mật khẩu mới *</label>
-              <input type="password" id="confirmPassword" v-model="passwordForm.confirmPassword" required class="form-control">
+              <div class="pwd-input-group">
+                <input 
+                  :type="showConfirmNewPassword ? 'text' : 'password'" 
+                  id="confirmPassword" 
+                  v-model="passwordForm.confirmPassword" 
+                  @input="passwordErrors.confirmPassword = ''"
+                  class="form-control"
+                  :class="{ 'is-invalid': passwordErrors.confirmPassword }"
+                >
+                <button type="button" class="pwd-toggle-btn" @click="showConfirmNewPassword = !showConfirmNewPassword" title="Ẩn/Hiện">
+                  <span v-if="showConfirmNewPassword">👁️</span>
+                  <span v-else>👁️‍🗨️</span>
+                </button>
+              </div>
+              <span v-if="passwordErrors.confirmPassword" class="field-error">⚠ {{ passwordErrors.confirmPassword }}</span>
+              <span v-else-if="passwordForm.confirmPassword && passwordForm.newPassword === passwordForm.confirmPassword" class="field-success">
+                ✓ Mật khẩu xác nhận trùng khớp
+              </span>
             </div>
 
             <p v-if="passwordError" class="field-error-msg">{{ passwordError }}</p>
 
             <button type="submit" class="btn btn-primary" :disabled="authStore.loading">
-              Đổi mật khẩu
+              {{ authStore.loading ? 'Đang cập nhật...' : 'Đổi mật khẩu' }}
             </button>
           </form>
         </div>
@@ -188,8 +281,18 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted, watch } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useAuthStore } from '../stores/auth';
+import {
+  validateFullName,
+  validateEmail,
+  validatePhone,
+  validateAddress,
+  validatePassword,
+  validateConfirmPassword,
+  calculatePasswordStrength,
+  scrollToFirstError
+} from '../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -206,15 +309,34 @@ export default {
       address: ''
     });
 
-    // Tab 2: Change password form
+    const profileErrors = reactive({
+      fullName: '',
+      email: '',
+      phone: '',
+      address: ''
+    });
+
+    // Tab 3: Change password form
     const passwordForm = reactive({
       oldPassword: '',
       newPassword: '',
       confirmPassword: ''
     });
+
+    const passwordErrors = reactive({
+      oldPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    });
+
+    const showOldPassword = ref(false);
+    const showNewPassword = ref(false);
+    const showConfirmNewPassword = ref(false);
     const passwordError = ref('');
 
-    // Tab 3: Order History
+    const newPwdStrength = computed(() => calculatePasswordStrength(passwordForm.newPassword));
+
+    // Tab 2: Order History
     const orders = ref([]);
     const ordersLoading = ref(false);
 
@@ -227,20 +349,97 @@ export default {
       }
     };
 
+    const filterProfilePhone = () => {
+      profileForm.phone = profileForm.phone.replace(/[^\d]/g, '');
+      profileErrors.phone = '';
+    };
+
     const handleUpdateProfile = async () => {
+      profileErrors.fullName = '';
+      profileErrors.email = '';
+      profileErrors.phone = '';
+      profileErrors.address = '';
+      let hasError = false;
+
+      const nameRes = validateFullName(profileForm.fullName);
+      if (!nameRes.valid) {
+        profileErrors.fullName = nameRes.message;
+        hasError = true;
+      }
+
+      const emailRes = validateEmail(profileForm.email);
+      if (!emailRes.valid) {
+        profileErrors.email = emailRes.message;
+        hasError = true;
+      }
+
+      if (profileForm.phone) {
+        const phoneRes = validatePhone(profileForm.phone, false);
+        if (!phoneRes.valid) {
+          profileErrors.phone = phoneRes.message;
+          hasError = true;
+        }
+      }
+
+      if (profileForm.address) {
+        const addrRes = validateAddress(profileForm.address, false, 6);
+        if (!addrRes.valid) {
+          profileErrors.address = addrRes.message;
+          hasError = true;
+        }
+      }
+
+      if (hasError) {
+        scrollToFirstError('.tab-pane');
+        return;
+      }
+
       try {
-        await authStore.updateProfile({ ...profileForm });
+        await authStore.updateProfile({
+          fullName: profileForm.fullName.trim(),
+          email: profileForm.email.trim(),
+          phone: profileForm.phone.trim(),
+          address: profileForm.address.trim()
+        });
       } catch (err) {
         console.error(err);
       }
     };
 
     const handleChangePassword = async () => {
+      passwordErrors.oldPassword = '';
+      passwordErrors.newPassword = '';
+      passwordErrors.confirmPassword = '';
       passwordError.value = '';
-      if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-        passwordError.value = 'Mật khẩu xác nhận không trùng khớp.';
+      let hasError = false;
+
+      if (!passwordForm.oldPassword) {
+        passwordErrors.oldPassword = 'Vui lòng nhập mật khẩu hiện tại.';
+        hasError = true;
+      }
+
+      const pwdRes = validatePassword(passwordForm.newPassword);
+      if (!pwdRes.valid) {
+        passwordErrors.newPassword = pwdRes.message;
+        hasError = true;
+      }
+
+      if (passwordForm.newPassword && passwordForm.oldPassword && passwordForm.newPassword === passwordForm.oldPassword) {
+        passwordErrors.newPassword = 'Mật khẩu mới không được trùng với mật khẩu hiện tại.';
+        hasError = true;
+      }
+
+      const confRes = validateConfirmPassword(passwordForm.newPassword, passwordForm.confirmPassword);
+      if (!confRes.valid) {
+        passwordErrors.confirmPassword = confRes.message;
+        hasError = true;
+      }
+
+      if (hasError) {
+        scrollToFirstError('.tab-pane');
         return;
       }
+
       try {
         await authStore.changePassword(passwordForm.oldPassword, passwordForm.newPassword);
         // Clear fields
@@ -248,7 +447,7 @@ export default {
         passwordForm.newPassword = '';
         passwordForm.confirmPassword = '';
       } catch (err) {
-        console.error(err);
+        passwordError.value = err.response?.data?.message || 'Đổi mật khẩu thất bại.';
       }
     };
 
@@ -338,10 +537,17 @@ export default {
       authStore,
       activeTab,
       profileForm,
+      profileErrors,
       passwordForm,
+      passwordErrors,
+      showOldPassword,
+      showNewPassword,
+      showConfirmNewPassword,
+      newPwdStrength,
       passwordError,
       orders,
       ordersLoading,
+      filterProfilePhone,
       handleUpdateProfile,
       handleChangePassword,
       toggleOrderDetails,

@@ -75,7 +75,8 @@
             <input 
               type="text" 
               v-model="replyText" 
-              placeholder="Nhập tin nhắn phản hồi..."
+              maxlength="500"
+              placeholder="Nhập tin nhắn phản hồi (Tối đa 500 ký tự)..."
               class="form-control admin-chat-input"
               required
             >

@@ -87,42 +87,84 @@
             <button @click="showModal = false" class="close-modal">&times;</button>
           </div>
   
-          <form @submit.prevent="saveProduct" class="modal-form">
+          <!-- Modal Error Alert -->
+          <div v-if="modalError" class="alert alert-error" style="margin-bottom: 15px;">
+            ⚠ {{ modalError }}
+          </div>
+
+          <form @submit.prevent="saveProduct" class="modal-form" novalidate>
             <!-- Two-column main inputs -->
             <div class="form-columns">
               <div class="form-col">
-                <div class="form-group">
+                <div class="form-group" :class="{ 'has-error': errors.name }">
                   <label for="p-name">Tên sản phẩm *</label>
-                  <input type="text" id="p-name" v-model="prodForm.name" required class="form-control">
+                  <input 
+                    type="text" 
+                    id="p-name" 
+                    v-model="prodForm.name" 
+                    @input="errors.name = ''"
+                    class="form-control"
+                    :class="{ 'is-invalid': errors.name }"
+                    placeholder="Tên sản phẩm từ 3-150 ký tự..."
+                  >
+                  <span v-if="errors.name" class="field-error">⚠ {{ errors.name }}</span>
                 </div>
   
                 <div class="form-group">
                   <label for="p-brand">Thương hiệu</label>
-                  <input type="text" id="p-brand" v-model="prodForm.brand" class="form-control">
+                  <input type="text" id="p-brand" v-model="prodForm.brand" class="form-control" placeholder="Ví dụ: Trendify, Nike, Zara...">
                 </div>
   
-                <div class="form-group">
+                <div class="form-group" :class="{ 'has-error': errors.categoryId }">
                   <label for="p-category">Danh mục *</label>
-                  <select id="p-category" v-model="prodForm.categoryId" required class="form-control">
+                  <select 
+                    id="p-category" 
+                    v-model="prodForm.categoryId" 
+                    @change="errors.categoryId = ''"
+                    class="form-control"
+                    :class="{ 'is-invalid': errors.categoryId }"
+                  >
+                    <option :value="null" disabled>-- Chọn danh mục --</option>
                     <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                   </select>
+                  <span v-if="errors.categoryId" class="field-error">⚠ {{ errors.categoryId }}</span>
                 </div>
   
                 <div class="form-group">
                   <label for="p-desc">Mô tả sản phẩm</label>
-                  <textarea id="p-desc" v-model="prodForm.description" rows="4" class="form-control"></textarea>
+                  <textarea id="p-desc" v-model="prodForm.description" rows="4" maxlength="2000" class="form-control" placeholder="Mô tả chi tiết sản phẩm..."></textarea>
                 </div>
               </div>
   
               <div class="form-col">
-                <div class="form-group">
+                <div class="form-group" :class="{ 'has-error': errors.price }">
                   <label for="p-price">Giá bán (VND) *</label>
-                  <input type="number" id="p-price" v-model.number="prodForm.price" required class="form-control">
+                  <input 
+                    type="number" 
+                    id="p-price" 
+                    min="1000"
+                    v-model.number="prodForm.price" 
+                    @input="errors.price = ''"
+                    class="form-control"
+                    :class="{ 'is-invalid': errors.price }"
+                    placeholder="Ví dụ: 250000..."
+                  >
+                  <span v-if="errors.price" class="field-error">⚠ {{ errors.price }}</span>
                 </div>
   
-                <div class="form-group">
+                <div class="form-group" :class="{ 'has-error': errors.originalPrice }">
                   <label for="p-origPrice">Giá gốc (VND)</label>
-                  <input type="number" id="p-origPrice" v-model.number="prodForm.originalPrice" class="form-control">
+                  <input 
+                    type="number" 
+                    id="p-origPrice" 
+                    min="0"
+                    v-model.number="prodForm.originalPrice" 
+                    @input="errors.originalPrice = ''"
+                    class="form-control"
+                    :class="{ 'is-invalid': errors.originalPrice }"
+                    placeholder="Giá niêm yết trước giảm (nếu có)..."
+                  >
+                  <span v-if="errors.originalPrice" class="field-error">⚠ {{ errors.originalPrice }}</span>
                 </div>
   
                 <div class="form-group">
@@ -133,7 +175,7 @@
                   </select>
                 </div>
   
-                <div class="form-group">
+                <div class="form-group" :class="{ 'has-error': errors.imageUrl }">
                   <label>Ảnh đại diện sản phẩm *</label>
                   <div class="image-upload-wrapper">
                     <div class="img-preview" v-if="prodForm.imageUrl">
@@ -141,14 +183,15 @@
                       <button type="button" @click="prodForm.imageUrl = ''" class="remove-preview-btn">&times;</button>
                     </div>
                     <div class="upload-trigger" v-else>
-                      <input type="file" @change="uploadMainImage" accept="image/*" class="file-input-hide" id="main-img-upload">
+                      <input type="file" @change="uploadMainImage" accept="image/jpeg,image/png,image/webp" class="file-input-hide" id="main-img-upload">
                       <label for="main-img-upload" class="upload-label">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                        <span>Tải ảnh chính</span>
+                        <span>Tải ảnh chính (Tối đa 5MB)</span>
                       </label>
                     </div>
                     <p v-if="mainUploading" class="uploading-text">Đang tải ảnh...</p>
                   </div>
+                  <span v-if="errors.imageUrl" class="field-error">⚠ {{ errors.imageUrl }}</span>
                 </div>
               </div>
             </div>
@@ -165,7 +208,7 @@
                     <img :src="img.imageUrl" alt="Sec image">
                   </div>
                   <div class="sec-img-upload-btn">
-                    <input type="file" @change="uploadSecondaryImage" accept="image/*" class="file-input-hide" id="sec-img-upload">
+                    <input type="file" @change="uploadSecondaryImage" accept="image/jpeg,image/png,image/webp" class="file-input-hide" id="sec-img-upload">
                     <label for="sec-img-upload" class="sec-upload-label">+</label>
                   </div>
                 </div>
@@ -180,23 +223,24 @@
                   <h3>Quản lý Biến thể (Sizes & Colors)</h3>
                   <button type="button" @click="addVariantRow" class="btn btn-outline btn-sm">➕ Thêm dòng biến thể</button>
                 </div>
+                <span v-if="errors.variants" class="field-error" style="display:block; margin-bottom: 10px;">⚠ {{ errors.variants }}</span>
   
                 <table class="variant-mgmt-table">
                   <thead>
                     <tr>
-                      <th>Size (S, M, L, XL...)</th>
-                      <th>Màu sắc</th>
-                      <th>Số lượng tồn kho</th>
+                      <th>Size (S, M, L, XL...) *</th>
+                      <th>Màu sắc *</th>
+                      <th>Số lượng tồn kho *</th>
                       <th>Mã SKU</th>
                       <th>Xóa</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="(v, index) in prodForm.variants" :key="index">
-                      <td><input type="text" v-model="v.size" required class="form-control tab-input"></td>
-                      <td><input type="text" v-model="v.color" required class="form-control tab-input"></td>
-                      <td><input type="number" v-model.number="v.stock" required class="form-control tab-input"></td>
-                      <td><input type="text" v-model="v.sku" required class="form-control tab-input"></td>
+                      <td><input type="text" v-model="v.size" required class="form-control tab-input" placeholder="Ví dụ: M..."></td>
+                      <td><input type="text" v-model="v.color" required class="form-control tab-input" placeholder="Ví dụ: Đen..."></td>
+                      <td><input type="number" min="0" v-model.number="v.stock" required class="form-control tab-input" placeholder="0"></td>
+                      <td><input type="text" v-model="v.sku" class="form-control tab-input" placeholder="SKU..."></td>
                       <td><button type="button" @click="removeVariantRow(index)" class="del-var-row-btn">&times;</button></td>
                     </tr>
                   </tbody>
@@ -246,6 +290,13 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue';
+import {
+  validateProductName,
+  validateProductPrice,
+  validateOriginalPrice,
+  validateImageFile,
+  scrollToFirstError
+} from '../../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -264,6 +315,7 @@ export default {
     const mainUploading = ref(false);
     const secUploading = ref(false);
     const editId = ref(null);
+    const modalError = ref('');
 
     const showDeleteConfirm = ref(false);
     const productToDeleteId = ref(null);
@@ -275,6 +327,27 @@ export default {
       type: 'success'
     });
 
+    const prodForm = reactive({
+      name: '',
+      brand: '',
+      categoryId: null,
+      description: '',
+      price: '',
+      originalPrice: '',
+      imageUrl: '',
+      status: 'ACTIVE',
+      variants: []
+    });
+
+    const errors = reactive({
+      name: '',
+      price: '',
+      originalPrice: '',
+      categoryId: '',
+      imageUrl: '',
+      variants: ''
+    });
+
     const showToast = (message, type = 'success') => {
       notification.message = message;
       notification.type = type;
@@ -284,34 +357,19 @@ export default {
       }, 3000);
     };
 
-    const prodForm = reactive({
-      name: '',
-      brand: '',
-      categoryId: '',
-      description: '',
-      price: '',
-      originalPrice: '',
-      imageUrl: '',
-      status: 'ACTIVE',
-      variants: []
-    });
-
     const fetchCategories = async () => {
       try {
         const response = await axios.get('/api/categories');
         categories.value = response.data;
-        if (categories.value.length > 0) {
-          prodForm.categoryId = categories.value[0].id;
-        }
       } catch (err) {
-        console.error(err);
+        console.error('Lỗi tải danh mục:', err);
       }
     };
 
     const fetchProducts = async () => {
       loading.value = true;
       try {
-        const params = { status: 'ALL' };
+        const params = {};
         if (searchKeyword.value) params.keyword = searchKeyword.value;
         if (selectedCategory.value) params.categoryId = selectedCategory.value;
 
@@ -337,6 +395,7 @@ export default {
     const openCreateModal = () => {
       isEditMode.value = false;
       editId.value = null;
+      modalError.value = '';
       prodForm.name = '';
       prodForm.brand = '';
       prodForm.description = '';
@@ -348,12 +407,14 @@ export default {
       if (categories.value.length > 0) {
         prodForm.categoryId = categories.value[0].id;
       }
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const openEditModal = async (prod) => {
       isEditMode.value = true;
       editId.value = prod.id;
+      modalError.value = '';
       prodForm.name = prod.name;
       prodForm.brand = prod.brand || '';
       prodForm.categoryId = prod.categoryId;
@@ -363,6 +424,7 @@ export default {
       prodForm.imageUrl = prod.imageUrl;
       prodForm.status = prod.status;
       prodForm.variants = [];
+      Object.keys(errors).forEach(k => errors[k] = '');
       
       showModal.value = true;
       await fetchSecondaryData(prod.id);
@@ -371,6 +433,15 @@ export default {
     const uploadMainImage = async (event) => {
       const file = event.target.files[0];
       if (!file) return;
+
+      const fRes = validateImageFile(file);
+      if (!fRes.valid) {
+        modalError.value = fRes.message;
+        errors.imageUrl = fRes.message;
+        return;
+      }
+      errors.imageUrl = '';
+      modalError.value = '';
 
       const formData = new FormData();
       formData.append('file', file);
@@ -383,7 +454,7 @@ export default {
         prodForm.imageUrl = response.data.url;
       } catch (err) {
         console.error(err);
-        alert('Tải ảnh lên thất bại!');
+        modalError.value = err.response?.data?.message || 'Tải ảnh lên thất bại!';
       } finally {
         mainUploading.value = false;
       }
@@ -393,6 +464,13 @@ export default {
       const file = event.target.files[0];
       if (!file) return;
 
+      const fRes = validateImageFile(file);
+      if (!fRes.valid) {
+        modalError.value = fRes.message;
+        return;
+      }
+      modalError.value = '';
+
       const formData = new FormData();
       formData.append('file', file);
 
@@ -401,11 +479,11 @@ export default {
         const response = await axios.post('/api/admin/upload', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
-        // Create secondary image relationship on server
         await axios.post(`/api/admin/products/${editId.value}/images?imageUrl=${response.data.url}`);
         await fetchSecondaryData(editId.value);
       } catch (err) {
         console.error(err);
+        modalError.value = err.response?.data?.message || 'Không thể tải ảnh phụ!';
       } finally {
         secUploading.value = false;
       }
@@ -423,6 +501,7 @@ export default {
     };
 
     const addVariantRow = () => {
+      errors.variants = '';
       prodForm.variants.push({
         size: 'M',
         color: 'Trắng',
@@ -432,20 +511,97 @@ export default {
     };
 
     const removeVariantRow = (idx) => {
+      errors.variants = '';
       prodForm.variants.splice(idx, 1);
     };
 
+    const validateProductForm = () => {
+      errors.name = '';
+      errors.price = '';
+      errors.originalPrice = '';
+      errors.categoryId = '';
+      errors.imageUrl = '';
+      errors.variants = '';
+      let isValid = true;
+
+      const nRes = validateProductName(prodForm.name);
+      if (!nRes.valid) {
+        errors.name = nRes.message;
+        isValid = false;
+      }
+
+      const pRes = validateProductPrice(prodForm.price);
+      if (!pRes.valid) {
+        errors.price = pRes.message;
+        isValid = false;
+      }
+
+      const opRes = validateOriginalPrice(prodForm.originalPrice, prodForm.price);
+      if (!opRes.valid) {
+        errors.originalPrice = opRes.message;
+        isValid = false;
+      }
+
+      if (!prodForm.categoryId) {
+        errors.categoryId = 'Vui lòng chọn danh mục cho sản phẩm.';
+        isValid = false;
+      }
+
+      if (!prodForm.imageUrl) {
+        errors.imageUrl = 'Vui lòng tải lên ảnh đại diện sản phẩm.';
+        isValid = false;
+      }
+
+      // If variants table is present
+      if (isEditMode.value && prodForm.variants && prodForm.variants.length > 0) {
+        const seenCombinations = new Set();
+        for (let i = 0; i < prodForm.variants.length; i++) {
+          const v = prodForm.variants[i];
+          if (!v.size || !v.size.trim()) {
+            errors.variants = `Dòng biến thể số ${i + 1} chưa nhập Size.`;
+            isValid = false;
+            break;
+          }
+          if (!v.color || !v.color.trim()) {
+            errors.variants = `Dòng biến thể số ${i + 1} chưa nhập Màu sắc.`;
+            isValid = false;
+            break;
+          }
+          if (v.stock === null || v.stock === undefined || v.stock < 0) {
+            errors.variants = `Dòng biến thể số ${i + 1} tồn kho không hợp lệ (phải >= 0).`;
+            isValid = false;
+            break;
+          }
+          const comboKey = v.size.trim().toUpperCase() + '___' + v.color.trim().toUpperCase();
+          if (seenCombinations.has(comboKey)) {
+            errors.variants = `Dòng biến thể số ${i + 1} có size "${v.size.trim()}" và màu "${v.color.trim()}" bị trùng lặp với dòng khác.`;
+            isValid = false;
+            break;
+          }
+          seenCombinations.add(comboKey);
+        }
+      }
+
+      return isValid;
+    };
+
     const saveProduct = async () => {
+      modalError.value = '';
+      if (!validateProductForm()) {
+        scrollToFirstError('.modal-content-lg');
+        return;
+      }
+
       try {
         let savedProd;
         if (isEditMode.value) {
           const res = await axios.put(`/api/admin/products/${editId.value}`, {
-            name: prodForm.name,
-            brand: prodForm.brand,
+            name: prodForm.name.trim(),
+            brand: prodForm.brand ? prodForm.brand.trim() : null,
             categoryId: prodForm.categoryId,
-            description: prodForm.description,
+            description: prodForm.description ? prodForm.description.trim() : null,
             price: prodForm.price,
-            originalPrice: prodForm.originalPrice,
+            originalPrice: prodForm.originalPrice || null,
             imageUrl: prodForm.imageUrl,
             status: prodForm.status
           });
@@ -455,12 +611,12 @@ export default {
           await axios.post(`/api/admin/products/${editId.value}/variants`, prodForm.variants);
         } else {
           const res = await axios.post('/api/admin/products', {
-            name: prodForm.name,
-            brand: prodForm.brand,
+            name: prodForm.name.trim(),
+            brand: prodForm.brand ? prodForm.brand.trim() : null,
             categoryId: prodForm.categoryId,
-            description: prodForm.description,
+            description: prodForm.description ? prodForm.description.trim() : null,
             price: prodForm.price,
-            originalPrice: prodForm.originalPrice,
+            originalPrice: prodForm.originalPrice || null,
             imageUrl: prodForm.imageUrl,
             status: prodForm.status
           });
@@ -468,10 +624,12 @@ export default {
         }
 
         showModal.value = false;
+        showToast(isEditMode.value ? 'Cập nhật sản phẩm thành công!' : 'Thêm sản phẩm mới thành công!');
         fetchProducts();
       } catch (err) {
         console.error(err);
-        alert(err.response?.data?.message || 'Không thể lưu sản phẩm.');
+        modalError.value = err.response?.data?.message || 'Không thể lưu sản phẩm.';
+        scrollToFirstError('.modal-content-lg');
       }
     };
 
@@ -482,14 +640,19 @@ export default {
     };
 
     const confirmDeleteProduct = async () => {
-      showDeleteConfirm.value = false;
+      if (!productToDeleteId.value) return;
+
       try {
-        const res = await axios.delete(`/api/admin/products/${productToDeleteId.value}`);
-        showToast(res.data?.message || 'Xóa sản phẩm thành công.', 'success');
+        await axios.delete(`/api/admin/products/${productToDeleteId.value}`);
+        showToast(`Đã xoá sản phẩm "${productToDeleteName.value}" thành công!`);
         fetchProducts();
       } catch (err) {
         console.error(err);
-        showToast(err.response?.data?.message || 'Lỗi: Không thể xóa sản phẩm này. Có thể nó đang nằm trong giỏ hàng hoặc đơn hàng.', 'error');
+        showToast('Có lỗi xảy ra khi xoá sản phẩm.', 'error');
+      } finally {
+        showDeleteConfirm.value = false;
+        productToDeleteId.value = null;
+        productToDeleteName.value = null;
       }
     };
 
@@ -513,6 +676,8 @@ export default {
       showModal,
       isEditMode,
       prodForm,
+      errors,
+      modalError,
       mainUploading,
       secUploading,
       openCreateModal,

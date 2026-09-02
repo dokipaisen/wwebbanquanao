@@ -14,32 +14,42 @@
         {{ authStore.error }}
       </div>
 
-      <form @submit.prevent="submitLogin">
-        <div class="form-group">
+      <form @submit.prevent="submitLogin" novalidate>
+        <div class="form-group" :class="{ 'has-error': loginErrors.username }">
           <label for="username">Tên đăng nhập</label>
           <input 
             type="text" 
             id="username" 
             v-model="username" 
-            required 
+            @input="loginErrors.username = ''"
             placeholder="Tên đăng nhập của bạn..."
             class="form-control"
+            :class="{ 'is-invalid': loginErrors.username }"
           >
+          <span v-if="loginErrors.username" class="field-error">⚠ {{ loginErrors.username }}</span>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" :class="{ 'has-error': loginErrors.password }">
           <div class="label-row">
             <label for="password">Mật khẩu</label>
             <a href="#" @click.prevent="openForgotModal" class="forgot-link">Quên mật khẩu?</a>
           </div>
-          <input 
-            type="password" 
-            id="password" 
-            v-model="password" 
-            required 
-            placeholder="Mật khẩu..."
-            class="form-control"
-          >
+          <div class="pwd-input-group">
+            <input 
+              :type="showLoginPassword ? 'text' : 'password'" 
+              id="password" 
+              v-model="password" 
+              @input="loginErrors.password = ''"
+              placeholder="Mật khẩu..."
+              class="form-control"
+              :class="{ 'is-invalid': loginErrors.password }"
+            >
+            <button type="button" class="pwd-toggle-btn" @click="showLoginPassword = !showLoginPassword" title="Ẩn/Hiện mật khẩu">
+              <span v-if="showLoginPassword">👁️</span>
+              <span v-else>👁️‍🗨️</span>
+            </button>
+          </div>
+          <span v-if="loginErrors.password" class="field-error">⚠ {{ loginErrors.password }}</span>
         </div>
 
         <button type="submit" class="btn btn-primary login-btn" :disabled="authStore.loading">
@@ -100,14 +110,32 @@
           </div>
 
           <div class="form-group">
-            <label>Mật khẩu mới</label>
-            <input 
-              type="password" 
-              v-model="forgotNewPassword" 
-              required 
-              placeholder="Nhập mật khẩu mới..."
-              class="form-control"
-            >
+            <label>Mật khẩu mới (Tối thiểu 8 ký tự) *</label>
+            <div class="pwd-input-group">
+              <input 
+                :type="showForgotNewPassword ? 'text' : 'password'" 
+                v-model="forgotNewPassword" 
+                placeholder="Nhập mật khẩu mới..."
+                class="form-control"
+              >
+              <button type="button" class="pwd-toggle-btn" @click="showForgotNewPassword = !showForgotNewPassword" title="Ẩn/Hiện mật khẩu">
+                <span v-if="showForgotNewPassword">👁️</span>
+                <span v-else>👁️‍🗨️</span>
+              </button>
+            </div>
+            <!-- Strength meter -->
+            <div class="pwd-strength-container" v-if="forgotNewPassword">
+              <div class="pwd-strength-bar">
+                <div 
+                  class="pwd-strength-fill" 
+                  :style="{ width: forgotNewPwdStrength.percent + '%', backgroundColor: forgotNewPwdStrength.color }"
+                ></div>
+              </div>
+              <div class="pwd-strength-meta">
+                <span>Độ mạnh mật khẩu:</span>
+                <strong :style="{ color: forgotNewPwdStrength.color }">{{ forgotNewPwdStrength.label }}</strong>
+              </div>
+            </div>
           </div>
 
           <div class="modal-actions">
@@ -123,10 +151,11 @@
 </template>
 
 <script>
-import { ref, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useCartStore } from '../stores/cart';
+import { calculatePasswordStrength, scrollToFirstError } from '../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -141,6 +170,13 @@ export default {
     const password = ref('');
     const successMessage = ref('');
 
+    const showLoginPassword = ref(false);
+    const showForgotNewPassword = ref(false);
+    const loginErrors = reactive({
+      username: '',
+      password: ''
+    });
+
     // Modal state
     const showForgotModal = ref(false);
     const forgotIdentifier = ref('');
@@ -149,6 +185,8 @@ export default {
     const forgotLoading = ref(false);
     const forgotError = ref('');
     const forgotSuccess = ref('');
+
+    const forgotNewPwdStrength = computed(() => calculatePasswordStrength(forgotNewPassword.value));
 
     const openForgotModal = () => {
       showForgotModal.value = true;
@@ -260,19 +298,28 @@ export default {
     };
 
     const handleResetPassword = async () => {
-      forgotLoading.value = true;
       forgotError.value = '';
       forgotSuccess.value = '';
 
+      if (!forgotIdentifier.value || !forgotIdentifier.value.trim()) {
+        forgotError.value = 'Vui lòng nhập Tên đăng nhập hoặc Email.';
+        return;
+      }
+      if (!forgotNewPassword.value || forgotNewPassword.value.length < 8) {
+        forgotError.value = 'Mật khẩu mới phải có tối thiểu 8 ký tự.';
+        return;
+      }
+
+      forgotLoading.value = true;
       try {
         const res = await axios.post('/api/auth/forgot-password/reset', {
-          identifier: forgotIdentifier.value,
-          oldPassword: forgotOldPassword.value,
+          identifier: forgotIdentifier.value.trim(),
+          oldPassword: forgotOldPassword.value ? forgotOldPassword.value.trim() : null,
           newPassword: forgotNewPassword.value
         });
         
         successMessage.value = res.data.message || 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập.';
-        username.value = forgotIdentifier.value;
+        username.value = forgotIdentifier.value.trim();
         password.value = '';
         closeForgotModal();
       } catch (err) {
@@ -283,8 +330,25 @@ export default {
     };
 
     const submitLogin = async () => {
+      loginErrors.username = '';
+      loginErrors.password = '';
+      let hasError = false;
+
+      if (!username.value || !username.value.trim()) {
+        loginErrors.username = 'Vui lòng nhập tên đăng nhập.';
+        hasError = true;
+      }
+      if (!password.value) {
+        loginErrors.password = 'Vui lòng nhập mật khẩu.';
+        hasError = true;
+      }
+      if (hasError) {
+        scrollToFirstError('.login-page .form-container');
+        return;
+      }
+
       try {
-        const user = await authStore.login(username.value, password.value);
+        const user = await authStore.login(username.value.trim(), password.value);
         
         // Merge guest cart items into user's cart in db
         await cartStore.mergeCartOnLogin();
@@ -315,6 +379,10 @@ export default {
       authStore,
       username,
       password,
+      loginErrors,
+      showLoginPassword,
+      showForgotNewPassword,
+      forgotNewPwdStrength,
       successMessage,
       submitLogin,
       handleGoogleLoginFallback,

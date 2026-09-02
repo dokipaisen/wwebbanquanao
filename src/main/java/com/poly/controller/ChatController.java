@@ -35,6 +35,10 @@ public class ChatController {
             return ResponseEntity.badRequest().body(Map.of("message", "Thông tin tin nhắn không hợp lệ."));
         }
 
+        if (message.trim().length() > 500) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tin nhắn quá dài (tối đa 500 ký tự)."));
+        }
+
         List<ChatMessage> createdMessages = new ArrayList<>();
 
         // Save User Message

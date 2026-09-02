@@ -50,15 +50,81 @@ public class AuthController {
                 .body(Map.of("message", "Tên đăng nhập hoặc mật khẩu không chính xác."));
     }
 
+    @GetMapping("/check-username")
+    public ResponseEntity<?> checkUsername(@RequestParam("username") String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("available", false, "message", "Tên đăng nhập không được để trống."));
+        }
+        String clean = username.trim();
+        if (clean.length() < 4 || clean.length() > 20 || !clean.matches("^[a-zA-Z0-9][a-zA-Z0-9_]{3,19}$")) {
+            return ResponseEntity.badRequest().body(Map.of("available", false, "message", "Tên đăng nhập không đúng định dạng (4-20 ký tự, chữ, số, _)."));
+        }
+        boolean exists = userRepository.findByUsername(clean).isPresent();
+        if (exists) {
+            return ResponseEntity.ok(Map.of("available", false, "message", "Tên đăng nhập đã tồn tại trong hệ thống."));
+        }
+        return ResponseEntity.ok(Map.of("available", true, "message", "Tên đăng nhập khả dụng."));
+    }
+
+    @GetMapping("/check-email")
+    public ResponseEntity<?> checkEmail(@RequestParam("email") String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("available", false, "message", "Email không được để trống."));
+        }
+        String clean = email.trim();
+        if (!clean.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
+            return ResponseEntity.badRequest().body(Map.of("available", false, "message", "Định dạng email không hợp lệ."));
+        }
+        boolean exists = userRepository.findByEmail(clean).isPresent();
+        if (exists) {
+            return ResponseEntity.ok(Map.of("available", false, "message", "Email đã được sử dụng bởi một tài khoản khác."));
+        }
+        return ResponseEntity.ok(Map.of("available", true, "message", "Email hợp lệ và khả dụng."));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody User user) {
-        if (userRepository.findByUsername(user.getUsername()).isPresent()) {
+        if (user.getUsername() == null || user.getUsername().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên đăng nhập không được để trống."));
+        }
+        String cleanUsername = user.getUsername().trim();
+        if (cleanUsername.length() < 4 || cleanUsername.length() > 20 || !cleanUsername.matches("^[a-zA-Z0-9][a-zA-Z0-9_]{3,19}$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Tên đăng nhập phải từ 4-20 ký tự, không chứa dấu cách hoặc ký tự đặc biệt."));
+        }
+        if (userRepository.findByUsername(cleanUsername).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Tên đăng nhập đã tồn tại trong hệ thống."));
         }
-        if (userRepository.findByEmail(user.getEmail()).isPresent()) {
+
+        if (user.getEmail() == null || user.getEmail().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Email không được để trống."));
+        }
+        String cleanEmail = user.getEmail().trim().toLowerCase();
+        if (!cleanEmail.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Định dạng email không hợp lệ (Ví dụ: customer@gmail.com)."));
+        }
+        if (userRepository.findByEmail(cleanEmail).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Email đã được sử dụng bởi một tài khoản khác."));
         }
 
+        if (user.getPassword() == null || user.getPassword().length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu phải có độ dài tối thiểu 8 ký tự."));
+        }
+
+        if (user.getFullName() == null || user.getFullName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng nhập họ và tên hợp lệ (tối thiểu 2 ký tự)."));
+        }
+
+        if (user.getPhone() != null && !user.getPhone().trim().isEmpty()) {
+            String cleanPhone = user.getPhone().trim().replaceAll("[\\s.-]", "");
+            if (!cleanPhone.matches("^(03|05|07|08|09)\\d{8}$")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Số điện thoại không hợp lệ (cần đúng 10 số, đầu 03, 05, 07, 08, 09)."));
+            }
+            user.setPhone(cleanPhone);
+        }
+
+        user.setUsername(cleanUsername);
+        user.setEmail(cleanEmail);
+        user.setFullName(user.getFullName().trim().replaceAll("\\s+", " "));
         user.setPassword(PasswordUtils.hash(user.getPassword()));
         user.setRole("CUSTOMER");
         user.setStatus("ACTIVE");
@@ -98,19 +164,36 @@ public class AuthController {
                     .body(Map.of("message", "Chưa đăng nhập."));
         }
 
+        if (userUpdates.getFullName() == null || userUpdates.getFullName().trim().length() < 2) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Họ và tên không hợp lệ (tối thiểu 2 ký tự)."));
+        }
+
+        if (userUpdates.getEmail() == null || !userUpdates.getEmail().trim().matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Định dạng email không hợp lệ."));
+        }
+
+        if (userUpdates.getPhone() != null && !userUpdates.getPhone().trim().isEmpty()) {
+            String cleanPhone = userUpdates.getPhone().trim().replaceAll("[\\s.-]", "");
+            if (!cleanPhone.matches("^(03|05|07|08|09)\\d{8}$")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu 03, 05, 07, 08, 09)."));
+            }
+            userUpdates.setPhone(cleanPhone);
+        }
+
         Optional<User> userOpt = userRepository.findById(currentUser.getId());
         if (userOpt.isPresent()) {
             User existing = userOpt.get();
+            String cleanEmail = userUpdates.getEmail().trim().toLowerCase();
             
             // Check email uniqueness if email is modified
-            if (!existing.getEmail().equalsIgnoreCase(userUpdates.getEmail())) {
-                if (userRepository.findByEmail(userUpdates.getEmail()).isPresent()) {
+            if (!existing.getEmail().equalsIgnoreCase(cleanEmail)) {
+                if (userRepository.findByEmail(cleanEmail).isPresent()) {
                     return ResponseEntity.badRequest().body(Map.of("message", "Email này đã được sử dụng bởi người khác."));
                 }
             }
 
-            existing.setFullName(userUpdates.getFullName());
-            existing.setEmail(userUpdates.getEmail());
+            existing.setFullName(userUpdates.getFullName().trim().replaceAll("\\s+", " "));
+            existing.setEmail(cleanEmail);
             existing.setPhone(userUpdates.getPhone());
             existing.setAddress(userUpdates.getAddress());
 
@@ -133,6 +216,10 @@ public class AuthController {
         if (request.getIdentifier() == null || request.getIdentifier().trim().isEmpty() ||
             request.getNewPassword() == null || request.getNewPassword().trim().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng nhập Tên đăng nhập/Email và Mật khẩu mới."));
+        }
+
+        if (request.getNewPassword().trim().length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu mới phải có tối thiểu 8 ký tự."));
         }
 
         String input = request.getIdentifier().trim();
@@ -244,6 +331,12 @@ public class AuthController {
             User user = userOpt.get();
             if (!PasswordUtils.check(request.getOldPassword(), user.getPassword())) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu cũ không chính xác."));
+            }
+            if (request.getNewPassword() == null || request.getNewPassword().length() < 8) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu mới phải có tối thiểu 8 ký tự."));
+            }
+            if (request.getNewPassword().equals(request.getOldPassword())) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Mật khẩu mới không được trùng với mật khẩu hiện tại."));
             }
             user.setPassword(PasswordUtils.hash(request.getNewPassword()));
             userRepository.save(user);

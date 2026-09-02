@@ -66,17 +66,24 @@
             <button @click="showModal = false" class="close-modal">&times;</button>
           </div>
 
-          <form @submit.prevent="saveCategory" class="modal-form">
-            <div class="form-group">
+          <!-- Modal Error Alert -->
+          <div v-if="modalError" class="alert alert-error" style="margin-bottom: 15px;">
+            ⚠ {{ modalError }}
+          </div>
+
+          <form @submit.prevent="saveCategory" class="modal-form" novalidate>
+            <div class="form-group" :class="{ 'has-error': errors.name }">
               <label for="m-name">Tên danh mục *</label>
               <input 
                 type="text" 
                 id="m-name" 
                 v-model="catForm.name" 
-                required 
-                placeholder="ví dụ: Áo Thun, Quần Jean..."
+                @input="errors.name = ''"
+                placeholder="Ví dụ: Áo Thun, Quần Jean..."
                 class="form-control"
+                :class="{ 'is-invalid': errors.name }"
               >
+              <span v-if="errors.name" class="field-error">⚠ {{ errors.name }}</span>
             </div>
 
             <div class="form-group">
@@ -85,6 +92,7 @@
                 id="m-desc" 
                 v-model="catForm.description" 
                 rows="3" 
+                maxlength="500"
                 placeholder="Nhập vài dòng mô tả ngắn..."
                 class="form-control"
               ></textarea>
@@ -98,10 +106,10 @@
                   <button type="button" @click="catForm.imageUrl = ''" class="remove-preview-btn">&times;</button>
                 </div>
                 <div class="upload-trigger" v-else>
-                  <input type="file" @change="uploadImage" accept="image/*" class="file-input-hide" id="img-upload">
+                  <input type="file" @change="uploadImage" accept="image/jpeg,image/png,image/webp" class="file-input-hide" id="img-upload">
                   <label for="img-upload" class="upload-label">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                    <span>Tải ảnh lên</span>
+                    <span>Tải ảnh lên (Tối đa 5MB)</span>
                   </label>
                 </div>
                 <p v-if="uploading" class="uploading-text">Đang tải ảnh lên...</p>
@@ -123,6 +131,7 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue';
+import { validateCategoryName, validateImageFile, scrollToFirstError } from '../../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -134,11 +143,16 @@ export default {
     const isEditMode = ref(false);
     const uploading = ref(false);
     const editId = ref(null);
+    const modalError = ref('');
 
     const catForm = reactive({
       name: '',
       description: '',
       imageUrl: ''
+    });
+
+    const errors = reactive({
+      name: ''
     });
 
     const fetchCategories = async () => {
@@ -156,24 +170,35 @@ export default {
     const openCreateModal = () => {
       isEditMode.value = false;
       editId.value = null;
+      modalError.value = '';
       catForm.name = '';
       catForm.description = '';
       catForm.imageUrl = '';
+      errors.name = '';
       showModal.value = true;
     };
 
     const openEditModal = (cat) => {
       isEditMode.value = true;
       editId.value = cat.id;
+      modalError.value = '';
       catForm.name = cat.name;
       catForm.description = cat.description || '';
       catForm.imageUrl = cat.imageUrl || '';
+      errors.name = '';
       showModal.value = true;
     };
 
     const uploadImage = async (event) => {
       const file = event.target.files[0];
       if (!file) return;
+
+      const fRes = validateImageFile(file);
+      if (!fRes.valid) {
+        modalError.value = fRes.message;
+        return;
+      }
+      modalError.value = '';
 
       const formData = new FormData();
       formData.append('file', file);
@@ -186,24 +211,40 @@ export default {
         catForm.imageUrl = response.data.url;
       } catch (err) {
         console.error('Lỗi upload ảnh:', err);
-        alert('Tải ảnh lên thất bại!');
+        modalError.value = err.response?.data?.message || 'Tải ảnh lên thất bại!';
       } finally {
         uploading.value = false;
       }
     };
 
     const saveCategory = async () => {
+      modalError.value = '';
+      errors.name = '';
+
+      const nRes = validateCategoryName(catForm.name);
+      if (!nRes.valid) {
+        errors.name = nRes.message;
+        scrollToFirstError('.modal-content');
+        return;
+      }
+
       try {
+        const payload = {
+          name: catForm.name.trim(),
+          description: catForm.description ? catForm.description.trim() : null,
+          imageUrl: catForm.imageUrl || null
+        };
         if (isEditMode.value) {
-          await axios.put(`/api/admin/categories/${editId.value}`, { ...catForm });
+          await axios.put(`/api/admin/categories/${editId.value}`, payload);
         } else {
-          await axios.post('/api/admin/categories', { ...catForm });
+          await axios.post('/api/admin/categories', payload);
         }
         showModal.value = false;
         fetchCategories();
       } catch (err) {
         console.error('Lỗi lưu danh mục:', err);
-        alert(err.response?.data?.message || 'Không thể lưu danh mục.');
+        modalError.value = err.response?.data?.message || 'Không thể lưu danh mục.';
+        scrollToFirstError('.modal-content');
       }
     };
 
@@ -234,6 +275,8 @@ export default {
       showModal,
       isEditMode,
       catForm,
+      errors,
+      modalError,
       uploading,
       openCreateModal,
       openEditModal,

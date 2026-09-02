@@ -8,13 +8,13 @@
     <!-- Stats Filter Widget -->
     <div class="card filter-card">
       <div class="filter-inputs-grid">
-        <div class="form-group">
+        <div class="form-group" :class="{ 'has-error': dateError }">
           <label>Từ ngày</label>
-          <input type="date" v-model="filters.startDate" class="form-control">
+          <input type="date" v-model="filters.startDate" class="form-control" :class="{ 'is-invalid': dateError }" @input="dateError = ''">
         </div>
-        <div class="form-group">
+        <div class="form-group" :class="{ 'has-error': dateError }">
           <label>Đến ngày</label>
-          <input type="date" v-model="filters.endDate" class="form-control">
+          <input type="date" v-model="filters.endDate" class="form-control" :class="{ 'is-invalid': dateError }" @input="dateError = ''">
         </div>
         <div class="form-group">
           <label>Tháng</label>
@@ -31,8 +31,9 @@
           </select>
         </div>
       </div>
+      <p v-if="dateError" class="field-error" style="margin-top: 8px;">⚠ {{ dateError }}</p>
       <div class="filter-actions">
-        <button @click="fetchStats" class="btn btn-primary">Lọc dữ liệu</button>
+        <button @click="handleFilterSubmit" class="btn btn-primary">Lọc dữ liệu</button>
         <button @click="resetFilters" class="btn btn-outline">Làm mới</button>
       </div>
     </div>
@@ -116,6 +117,19 @@ export default {
       year: new Date().getFullYear() // default to current year
     });
 
+    const dateError = ref('');
+
+    const handleFilterSubmit = () => {
+      dateError.value = '';
+      if (filters.startDate && filters.endDate) {
+        if (new Date(filters.startDate) > new Date(filters.endDate)) {
+          dateError.value = 'Đến ngày phải lớn hơn hoặc bằng Từ ngày.';
+          return;
+        }
+      }
+      fetchStats();
+    };
+
     const fetchStats = async () => {
       loading.value = true;
       try {
@@ -135,6 +149,7 @@ export default {
     };
 
     const resetFilters = () => {
+      dateError.value = '';
       filters.startDate = '';
       filters.endDate = '';
       filters.month = null;
@@ -155,6 +170,8 @@ export default {
       stats,
       loading,
       filters,
+      dateError,
+      handleFilterSubmit,
       fetchStats,
       resetFilters,
       formatCurrency

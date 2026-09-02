@@ -71,6 +71,7 @@
           type="text" 
           v-model="inputMsg" 
           placeholder="Nhập tin nhắn của bạn..."
+          maxlength="500"
           class="form-control chat-input"
           :disabled="isAiTyping || isTypewriterRunning"
           required

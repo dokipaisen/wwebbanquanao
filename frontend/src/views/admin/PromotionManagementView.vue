@@ -69,18 +69,25 @@
           <button @click="showModal = false" class="close-modal">&times;</button>
         </div>
 
-        <form @submit.prevent="savePromotion" class="modal-form">
-          <div class="form-group">
+        <!-- Modal Error Alert -->
+        <div v-if="modalError" class="alert alert-error" style="margin-bottom: 15px;">
+          ⚠ {{ modalError }}
+        </div>
+
+        <form @submit.prevent="savePromotion" class="modal-form" novalidate>
+          <div class="form-group" :class="{ 'has-error': errors.code }">
             <label for="m-code">Mã giảm giá (Code) *</label>
             <input 
               type="text" 
               id="m-code" 
               v-model="promoForm.code" 
-              required 
-              placeholder="ví dụ: SUMMER26, TRENDIFY50..."
+              @input="handleCodeInput"
+              placeholder="Ví dụ: SUMMER26, TRENDIFY50..."
               class="form-control"
+              :class="{ 'is-invalid': errors.code }"
               :disabled="isEditMode"
             >
+            <span v-if="errors.code" class="field-error">⚠ {{ errors.code }}</span>
           </div>
 
           <div class="form-group">
@@ -91,29 +98,75 @@
             </select>
           </div>
 
-          <div class="form-group">
-            <label for="m-val">Giá trị giảm giá *</label>
-            <input type="number" id="m-val" v-model.number="promoForm.discountValue" required class="form-control">
+          <div class="form-group" :class="{ 'has-error': errors.discountValue }">
+            <label for="m-val">Giá trị giảm giá * ({{ promoForm.discountType === 'PERCENTAGE' ? '%' : 'VND' }})</label>
+            <input 
+              type="number" 
+              id="m-val" 
+              min="1"
+              :max="promoForm.discountType === 'PERCENTAGE' ? 100 : undefined"
+              v-model.number="promoForm.discountValue" 
+              @input="errors.discountValue = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.discountValue }"
+              placeholder="Nhập giá trị giảm..."
+            >
+            <span v-if="errors.discountValue" class="field-error">⚠ {{ errors.discountValue }}</span>
           </div>
 
-          <div class="form-group">
-            <label for="m-minVal">Giá trị đơn hàng tối thiểu *</label>
-            <input type="number" id="m-minVal" v-model.number="promoForm.minOrderValue" required class="form-control">
+          <div class="form-group" :class="{ 'has-error': errors.minOrderValue }">
+            <label for="m-minVal">Giá trị đơn hàng tối thiểu (VND)</label>
+            <input 
+              type="number" 
+              id="m-minVal" 
+              min="0"
+              v-model.number="promoForm.minOrderValue" 
+              @input="errors.minOrderValue = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.minOrderValue }"
+              placeholder="0..."
+            >
+            <span v-if="errors.minOrderValue" class="field-error">⚠ {{ errors.minOrderValue }}</span>
           </div>
 
-          <div class="form-group" v-if="promoForm.discountType === 'PERCENTAGE'">
-            <label for="m-maxDisc">Số tiền giảm tối đa</label>
-            <input type="number" id="m-maxDisc" v-model.number="promoForm.maxDiscount" class="form-control" placeholder="Để trống nếu không giới hạn...">
+          <div class="form-group" :class="{ 'has-error': errors.maxDiscount }" v-if="promoForm.discountType === 'PERCENTAGE'">
+            <label for="m-maxDisc">Số tiền giảm tối đa (VND)</label>
+            <input 
+              type="number" 
+              id="m-maxDisc" 
+              min="0"
+              v-model.number="promoForm.maxDiscount" 
+              @input="errors.maxDiscount = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.maxDiscount }"
+              placeholder="Để trống nếu không giới hạn..."
+            >
+            <span v-if="errors.maxDiscount" class="field-error">⚠ {{ errors.maxDiscount }}</span>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" :class="{ 'has-error': errors.dateRange }">
             <label for="m-start">Ngày bắt đầu hiệu lực</label>
-            <input type="datetime-local" id="m-start" v-model="promoForm.startDate" class="form-control">
+            <input 
+              type="datetime-local" 
+              id="m-start" 
+              v-model="promoForm.startDate" 
+              @change="errors.dateRange = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.dateRange }"
+            >
           </div>
 
-          <div class="form-group">
+          <div class="form-group" :class="{ 'has-error': errors.dateRange }">
             <label for="m-end">Ngày hết hạn</label>
-            <input type="datetime-local" id="m-end" v-model="promoForm.endDate" class="form-control">
+            <input 
+              type="datetime-local" 
+              id="m-end" 
+              v-model="promoForm.endDate" 
+              @change="errors.dateRange = ''"
+              class="form-control"
+              :class="{ 'is-invalid': errors.dateRange }"
+            >
+            <span v-if="errors.dateRange" class="field-error">⚠ {{ errors.dateRange }}</span>
           </div>
 
           <div class="form-group checkbox-group">
@@ -135,6 +188,7 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue';
+import { validateVoucherCode, scrollToFirstError } from '../../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -146,6 +200,7 @@ export default {
     const showModal = ref(false);
     const isEditMode = ref(false);
     const editId = ref(null);
+    const modalError = ref('');
 
     const promoForm = reactive({
       code: '',
@@ -157,6 +212,61 @@ export default {
       endDate: '',
       active: true
     });
+
+    const errors = reactive({
+      code: '',
+      discountValue: '',
+      minOrderValue: '',
+      maxDiscount: '',
+      dateRange: ''
+    });
+
+    const handleCodeInput = () => {
+      promoForm.code = promoForm.code.toUpperCase().replace(/\s+/g, '');
+      errors.code = '';
+    };
+
+    const validatePromoForm = () => {
+      errors.code = '';
+      errors.discountValue = '';
+      errors.minOrderValue = '';
+      errors.maxDiscount = '';
+      errors.dateRange = '';
+      let isValid = true;
+
+      const cRes = validateVoucherCode(promoForm.code);
+      if (!cRes.valid) {
+        errors.code = cRes.message;
+        isValid = false;
+      }
+
+      if (promoForm.discountValue === null || promoForm.discountValue === '' || promoForm.discountValue <= 0) {
+        errors.discountValue = 'Giá trị giảm giá phải lớn hơn 0.';
+        isValid = false;
+      } else if (promoForm.discountType === 'PERCENTAGE' && promoForm.discountValue > 100) {
+        errors.discountValue = 'Giảm giá theo phần trăm không được vượt quá 100%.';
+        isValid = false;
+      }
+
+      if (promoForm.minOrderValue !== null && promoForm.minOrderValue < 0) {
+        errors.minOrderValue = 'Giá trị đơn hàng tối thiểu không được âm.';
+        isValid = false;
+      }
+
+      if (promoForm.maxDiscount !== null && promoForm.maxDiscount !== '' && promoForm.maxDiscount <= 0) {
+        errors.maxDiscount = 'Số tiền giảm tối đa phải lớn hơn 0.';
+        isValid = false;
+      }
+
+      if (promoForm.startDate && promoForm.endDate) {
+        if (new Date(promoForm.startDate) >= new Date(promoForm.endDate)) {
+          errors.dateRange = 'Ngày hết hạn phải diễn ra sau ngày bắt đầu hiệu lực.';
+          isValid = false;
+        }
+      }
+
+      return isValid;
+    };
 
     const fetchPromotions = async () => {
       loading.value = true;
@@ -173,6 +283,7 @@ export default {
     const openCreateModal = () => {
       isEditMode.value = false;
       editId.value = null;
+      modalError.value = '';
       promoForm.code = '';
       promoForm.discountType = 'PERCENTAGE';
       promoForm.discountValue = '';
@@ -181,12 +292,14 @@ export default {
       promoForm.startDate = '';
       promoForm.endDate = '';
       promoForm.active = true;
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const openEditModal = (promo) => {
       isEditMode.value = true;
       editId.value = promo.id;
+      modalError.value = '';
       promoForm.code = promo.code;
       promoForm.discountType = promo.discountType;
       promoForm.discountValue = promo.discountValue;
@@ -198,17 +311,23 @@ export default {
       promoForm.endDate = promo.endDate ? promo.endDate.substring(0, 16) : '';
       
       promoForm.active = promo.active;
+      Object.keys(errors).forEach(k => errors[k] = '');
       showModal.value = true;
     };
 
     const savePromotion = async () => {
+      modalError.value = '';
+      if (!validatePromoForm()) {
+        scrollToFirstError('.modal-content');
+        return;
+      }
+
       try {
-        // Build payload converting empty inputs properly
         const payload = {
-          code: promoForm.code,
+          code: promoForm.code.trim().toUpperCase(),
           discountType: promoForm.discountType,
           discountValue: promoForm.discountValue,
-          minOrderValue: promoForm.minOrderValue,
+          minOrderValue: promoForm.minOrderValue || 0,
           maxDiscount: promoForm.maxDiscount || null,
           startDate: promoForm.startDate ? promoForm.startDate + ':00' : null,
           endDate: promoForm.endDate ? promoForm.endDate + ':00' : null,
@@ -225,7 +344,8 @@ export default {
         fetchPromotions();
       } catch (err) {
         console.error(err);
-        alert(err.response?.data?.message || 'Lỗi lưu khuyến mãi.');
+        modalError.value = err.response?.data?.message || 'Lỗi lưu khuyến mãi.';
+        scrollToFirstError('.modal-content');
       }
     };
 
@@ -261,6 +381,9 @@ export default {
       showModal,
       isEditMode,
       promoForm,
+      errors,
+      modalError,
+      handleCodeInput,
       openCreateModal,
       openEditModal,
       savePromotion,

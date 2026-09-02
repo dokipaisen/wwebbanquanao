@@ -115,14 +115,14 @@
         <!-- Review Input (Only for logged in) -->
         <div class="review-form-card card" v-if="authStore.isLoggedIn">
           <h3>Viết đánh giá của bạn</h3>
-          <form @submit.prevent="submitReview" class="review-form">
+          <form @submit.prevent="submitReview" class="review-form" novalidate>
             <div class="form-group">
               <label>Điểm đánh giá (1-5 sao):</label>
               <div class="star-selector">
                 <span 
                   v-for="star in 5" 
                   :key="star" 
-                  @click="newReview.rating = star"
+                  @click="newReview.rating = star; reviewError = ''"
                   class="star-opt"
                   :class="{ active: star <= newReview.rating }"
                 >
@@ -130,19 +130,22 @@
                 </span>
               </div>
             </div>
-            <div class="form-group">
-              <label for="comment">Bình luận của bạn:</label>
+            <div class="form-group" :class="{ 'has-error': reviewError }">
+              <label for="comment">Bình luận của bạn (tối thiểu 10 ký tự):</label>
               <textarea 
                 id="comment" 
                 v-model="newReview.comment" 
+                @input="reviewError = ''"
                 rows="4" 
-                required 
-                placeholder="Chia sẻ cảm nhận của bạn về phom dáng, chất vải..."
+                maxlength="500"
+                placeholder="Chia sẻ cảm nhận của bạn về phom dáng, chất vải, đường may..."
                 class="form-control"
+                :class="{ 'is-invalid': reviewError }"
               ></textarea>
+              <span v-if="reviewError" class="field-error">⚠ {{ reviewError }}</span>
             </div>
             <button type="submit" class="btn btn-primary" :disabled="submittingReview">
-              Gửi nhận xét
+              {{ submittingReview ? 'Đang gửi...' : 'Gửi nhận xét' }}
             </button>
           </form>
         </div>
@@ -179,6 +182,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useCartStore } from '../stores/cart';
+import { validateReviewComment } from '../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -200,6 +204,7 @@ export default {
     const quantity = ref(1);
 
     const submittingReview = ref(false);
+    const reviewError = ref('');
     const newReview = ref({
       rating: 5,
       comment: ''
@@ -282,17 +287,31 @@ export default {
     };
 
     const submitReview = async () => {
+      reviewError.value = '';
+      if (!newReview.value.rating || newReview.value.rating < 1 || newReview.value.rating > 5) {
+        reviewError.value = 'Vui lòng chọn điểm đánh giá từ 1 đến 5 sao.';
+        return;
+      }
+      const cRes = validateReviewComment(newReview.value.comment);
+      if (!cRes.valid) {
+        reviewError.value = cRes.message;
+        return;
+      }
+
       submittingReview.value = true;
       try {
         const id = route.params.id;
-        await axios.post(`/api/products/${id}/reviews`, newReview.value);
+        await axios.post(`/api/products/${id}/reviews`, {
+          rating: newReview.value.rating,
+          comment: newReview.value.comment.trim()
+        });
         // Refresh details
         await fetchDetail();
         newReview.value.rating = 5;
         newReview.value.comment = '';
         cartStore.success = 'Gửi nhận xét sản phẩm thành công!';
       } catch (err) {
-        console.error(err);
+        reviewError.value = err.response?.data?.message || 'Có lỗi xảy ra khi gửi đánh giá.';
       } finally {
         submittingReview.value = false;
       }
@@ -330,6 +349,7 @@ export default {
       selectedVariant,
       quantity,
       newReview,
+      reviewError,
       submittingReview,
       selectSize,
       selectColor,

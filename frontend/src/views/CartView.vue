@@ -98,18 +98,22 @@
                 <button @click="removeVoucher" class="remove-voucher-btn">&times;</button>
               </div>
 
-              <div v-else class="voucher-input-row">
-                <input 
-                  type="text" 
-                  v-model="voucherCode" 
-                  placeholder="Nhập mã giảm giá..."
-                  class="form-control voucher-input"
-                >
-                <button @click="applyVoucher" class="btn btn-dark" :disabled="!voucherCode">
-                  Áp dụng
-                </button>
+              <div v-else class="voucher-input-block">
+                <div class="voucher-input-row">
+                  <input 
+                    type="text" 
+                    v-model="voucherCode" 
+                    @input="handleVoucherInput"
+                    placeholder="Nhập mã giảm giá..."
+                    class="form-control voucher-input"
+                    :class="{ 'is-invalid': voucherError }"
+                  >
+                  <button @click="applyVoucher" class="btn btn-dark" :disabled="!voucherCode">
+                    Áp dụng
+                  </button>
+                </div>
+                <span v-if="voucherError" class="field-error">⚠ {{ voucherError }}</span>
               </div>
-              <p v-if="voucherError" class="voucher-error-msg">{{ voucherError }}</p>
             </div>
 
             <div class="summary-row" v-if="cartStore.discountAmount > 0">
@@ -142,6 +146,7 @@
 <script>
 import { ref } from 'vue';
 import { useCartStore } from '../stores/cart';
+import { validateVoucherCode } from '../utils/validators';
 
 export default {
   name: 'CartView',
@@ -150,9 +155,15 @@ export default {
     const voucherCode = ref('');
     const voucherError = ref('');
 
+    const handleVoucherInput = () => {
+      voucherError.value = '';
+      voucherCode.value = voucherCode.value.toUpperCase().replace(/\s+/g, '');
+    };
+
     const updateQty = async (variantId, qty) => {
-      if (qty <= 0) return;
-      await cartStore.updateQuantity(variantId, qty);
+      const parsedQty = parseInt(qty);
+      if (isNaN(parsedQty) || parsedQty <= 0) return;
+      await cartStore.updateQuantity(variantId, Math.min(parsedQty, 99));
     };
 
     const removeFromCart = async (variantId) => {
@@ -169,11 +180,18 @@ export default {
 
     const applyVoucher = async () => {
       voucherError.value = '';
+      const cleanCode = voucherCode.value.trim().toUpperCase();
+      const vRes = validateVoucherCode(cleanCode);
+      if (!vRes.valid) {
+        voucherError.value = vRes.message;
+        return;
+      }
+
       try {
-        await cartStore.applyVoucher(voucherCode.value);
+        await cartStore.applyVoucher(cleanCode);
         voucherCode.value = '';
       } catch (err) {
-        voucherError.value = err.response?.data?.message || 'Mã giảm giá không hợp lệ.';
+        voucherError.value = err.response?.data?.message || 'Mã giảm giá không hợp lệ hoặc đã hết lượt dùng.';
       }
     };
 
@@ -191,6 +209,7 @@ export default {
       cartStore,
       voucherCode,
       voucherError,
+      handleVoucherInput,
       updateQty,
       removeFromCart,
       clearCart,

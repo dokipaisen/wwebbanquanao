@@ -123,11 +123,21 @@ public class ProductController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Sản phẩm không tồn tại."));
         }
 
+        if (reviewRequest.getRating() == null || reviewRequest.getRating() < 1 || reviewRequest.getRating() > 5) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng chọn số sao đánh giá từ 1 đến 5 sao."));
+        }
+        if (reviewRequest.getComment() == null || reviewRequest.getComment().trim().length() < 10) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Nhận xét quá ngắn (tối thiểu 10 ký tự)."));
+        }
+        if (reviewRequest.getComment().trim().length() > 500) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Nhận xét không được vượt quá 500 ký tự."));
+        }
+
         Review review = new Review();
         review.setUserId(currentUser.getId());
         review.setProductId(id);
         review.setRating(reviewRequest.getRating());
-        review.setComment(reviewRequest.getComment());
+        review.setComment(reviewRequest.getComment().trim());
         
         Review saved = reviewRepository.save(review);
         

@@ -9,41 +9,47 @@
         <!-- Billing Information Form -->
         <div class="billing-column card">
           <h3>Thông tin giao hàng</h3>
-          <form @submit.prevent="handleCheckout" class="checkout-form">
-            <div class="form-group">
+          <form @submit.prevent="handleCheckout" class="checkout-form" novalidate>
+            <div class="form-group" :class="{ 'has-error': errors.fullName }">
               <label for="fullName">Họ và tên người nhận *</label>
               <input 
                 type="text" 
                 id="fullName" 
                 v-model="orderForm.fullName" 
-                required 
-                placeholder="Nhập đầy đủ họ tên..."
+                @input="errors.fullName = ''"
+                placeholder="Nhập đầy đủ họ tên người nhận..."
                 class="form-control"
+                :class="{ 'is-invalid': errors.fullName }"
               >
+              <span v-if="errors.fullName" class="field-error">⚠ {{ errors.fullName }}</span>
             </div>
 
-            <div class="form-group">
-              <label for="phone">Số điện thoại *</label>
+            <div class="form-group" :class="{ 'has-error': errors.phone }">
+              <label for="phone">Số điện thoại nhận hàng *</label>
               <input 
                 type="tel" 
                 id="phone" 
                 v-model="orderForm.phone" 
-                required 
-                placeholder="Nhập số điện thoại nhận hàng..."
+                @input="filterPhoneInput"
+                placeholder="Ví dụ: 0987654321..."
                 class="form-control"
+                :class="{ 'is-invalid': errors.phone }"
               >
+              <span v-if="errors.phone" class="field-error">⚠ {{ errors.phone }}</span>
             </div>
 
-            <div class="form-group">
-              <label for="address">Địa chỉ giao hàng *</label>
+            <div class="form-group" :class="{ 'has-error': errors.address }">
+              <label for="address">Địa chỉ giao hàng chi tiết *</label>
               <input 
                 type="text" 
                 id="address" 
                 v-model="orderForm.address" 
-                required 
+                @input="errors.address = ''"
                 placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/TP..."
                 class="form-control"
+                :class="{ 'is-invalid': errors.address }"
               >
+              <span v-if="errors.address" class="field-error">⚠ {{ errors.address }}</span>
             </div>
 
             <div class="form-group">
@@ -52,6 +58,7 @@
                 id="notes" 
                 v-model="orderForm.notes" 
                 rows="3" 
+                maxlength="500"
                 placeholder="Ví dụ: giao giờ hành chính, gọi điện trước khi giao..."
                 class="form-control"
               ></textarea>
@@ -193,6 +200,7 @@ import { ref, reactive, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useCartStore } from '../stores/cart';
+import { validateFullName, validatePhone, validateAddress, scrollToFirstError } from '../utils/validators';
 import axios from 'axios';
 
 export default {
@@ -221,6 +229,44 @@ export default {
       paymentMethod: 'COD'
     });
 
+    const errors = reactive({
+      fullName: '',
+      phone: '',
+      address: ''
+    });
+
+    const filterPhoneInput = () => {
+      orderForm.phone = orderForm.phone.replace(/[^\d]/g, '');
+      errors.phone = '';
+    };
+
+    const validateCheckoutForm = () => {
+      errors.fullName = '';
+      errors.phone = '';
+      errors.address = '';
+      let isValid = true;
+
+      const nameRes = validateFullName(orderForm.fullName);
+      if (!nameRes.valid) {
+        errors.fullName = nameRes.message;
+        isValid = false;
+      }
+
+      const phoneRes = validatePhone(orderForm.phone, true);
+      if (!phoneRes.valid) {
+        errors.phone = phoneRes.message;
+        isValid = false;
+      }
+
+      const addrRes = validateAddress(orderForm.address, true, 10);
+      if (!addrRes.valid) {
+        errors.address = addrRes.message;
+        isValid = false;
+      }
+
+      return isValid;
+    };
+
     const initCheckout = async () => {
       // Direct back to cart if empty
       if (cartStore.items.length === 0) {
@@ -239,15 +285,20 @@ export default {
     };
 
     const handleCheckout = async () => {
+      if (!validateCheckoutForm()) {
+        scrollToFirstError('.checkout-layout');
+        return;
+      }
+
       submitting.value = true;
       checkoutError.value = '';
       
       try {
         const payload = {
-          fullName: orderForm.fullName,
-          phone: orderForm.phone,
-          address: orderForm.address,
-          notes: orderForm.notes,
+          fullName: orderForm.fullName.trim(),
+          phone: orderForm.phone.trim(),
+          address: orderForm.address.trim(),
+          notes: orderForm.notes ? orderForm.notes.trim() : '',
           paymentMethod: orderForm.paymentMethod,
           voucherCode: cartStore.appliedVoucher ? cartStore.appliedVoucher.code : null
         };
@@ -343,6 +394,8 @@ export default {
       submitting,
       checkoutError,
       orderForm,
+      errors,
+      filterPhoneInput,
       showPaymentModal,
       currentOrder,
       vietQrUrl,

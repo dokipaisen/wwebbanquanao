@@ -348,3 +348,198 @@ button {
 .admin-table tbody tr:hover {
   background-color: #fdfbf7;
 }
+
+/* ==========================================================================
+   GLOBAL FORM VALIDATION & MICRO-INTERACTIONS
+   ========================================================================== */
+
+.form-group {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+/* Input States */
+.form-control.is-invalid {
+  border-color: #e53e3e !important;
+  background-color: #fffaf0 !important;
+  box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15) !important;
+}
+
+.form-control.is-valid {
+  border-color: #38a169 !important;
+  box-shadow: 0 0 0 3px rgba(56, 161, 105, 0.12) !important;
+}
+
+/* Inline Error & Success Messages */
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #e53e3e;
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-top: 6px;
+  line-height: 1.4;
+  animation: fieldFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.field-success {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #38a169;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-top: 6px;
+  line-height: 1.4;
+  animation: fieldFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Email Typo Suggestion Box */
+.typo-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ebf8ff;
+  border: 1px dashed #bee3f8;
+  color: #2b6cb0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  margin-top: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.typo-suggestion:hover {
+  background: #e2f1fd;
+}
+
+.typo-suggestion strong {
+  text-decoration: underline;
+  color: #2b6cb0;
+}
+
+/* Password Toggle Wrapper */
+.pwd-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.pwd-input-group input {
+  padding-right: 42px !important;
+  width: 100%;
+}
+
+.pwd-toggle-btn {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #718096;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+}
+
+.pwd-toggle-btn:hover {
+  color: var(--primary);
+}
+
+/* Password Strength Meter Bar */
+.pwd-strength-container {
+  margin-top: 8px;
+}
+
+.pwd-strength-bar {
+  height: 6px;
+  background: #edf2f7;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 5px;
+}
+
+.pwd-strength-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s;
+}
+
+.pwd-strength-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: #718096;
+}
+
+.pwd-strength-meta strong {
+  font-weight: 600;
+}
+
+/* Interactive Password Checklist */
+.pwd-checklist {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+  background: #fafaf9;
+  border: 1px solid #f0eee9;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.pwd-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #a0aec0;
+  margin-bottom: 4px;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.pwd-check-item:last-child {
+  margin-bottom: 0;
+}
+
+.pwd-check-item.met {
+  color: #38a169;
+  font-weight: 600;
+}
+
+.pwd-check-icon {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+
+/* Form Shake Animation for Invalid Fields */
+@keyframes formShake {
+  0%, 100% { transform: translateX(0); }
+  15%, 45%, 75% { transform: translateX(-6px); }
+  30%, 60%, 90% { transform: translateX(6px); }
+}
+
+.form-shake {
+  animation: formShake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes fieldFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
